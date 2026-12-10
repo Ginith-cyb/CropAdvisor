@@ -1,13 +1,13 @@
-"""Lightweight FastAPI voice service for CropAdvisor."""
+"""Lightweight FastAPI voice service for CropAdvisor with persistent model workers."""
 
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 import json
 import logging
 import os
 import shutil
-import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any, Optional
@@ -20,8 +20,22 @@ from huggingface_hub import try_to_load_from_cache
 
 try:
     from . import voice_router
+    from .worker_manager import (
+        AudioDecodeError,
+        InferenceBusyError,
+        InferenceTimeoutError,
+        WorkerManager,
+        WorkerUnavailableError,
+    )
 except ImportError:
     import voice_router
+    from worker_manager import (
+        AudioDecodeError,
+        InferenceBusyError,
+        InferenceTimeoutError,
+        WorkerManager,
+        WorkerUnavailableError,
+    )
 
 logger = logging.getLogger("cropadvisor.voice")
 
@@ -32,6 +46,9 @@ PIPELINE_SCRIPTS = (
     "whisper_stt.py",
     "indic_stt.py",
     "voice_router.py",
+    "whisper_engine.py",
+    "indic_worker.py",
+    "worker_manager.py",
 )
 
 WHISPER_REPO_ID = "Systran/faster-whisper-small"
@@ -163,15 +180,9 @@ def _check_runtime_dependencies() -> dict[str, Any]:
     ]
 
     return {
-        "whisper_venv": {
-            "ready": whisper_python_ok,
-        },
-        "indic_venv": {
-            "ready": indic_python_ok,
-        },
-        "ffmpeg": {
-            "ready": ffmpeg_ok,
-        },
+        "whisper_venv": {"ready": whisper_python_ok},
+        "indic_venv": {"ready": indic_python_ok},
+        "ffmpeg": {"ready": ffmpeg_ok},
         "pipeline_scripts": {
             "ready": len(missing_scripts) == 0,
             "missing": missing_scripts,
@@ -258,28 +269,26 @@ async def _save_upload_with_limit(upload: UploadFile, target_path: Path) -> int:
     return total_bytes
 
 
-def _is_audio_decode_error(error_text: str) -> bool:
-    """Heuristic check for corrupted/invalid audio stream errors from FFmpeg or PyAV."""
-    lowered = error_text.lower()
-    markers = (
-        "invalid data found",
-        "moov atom not found",
-        "could not find codec",
-        "end of file",
-        "error opening input",
-        "av.error",
-        "audio must be",
-        "format not recognised",
-        "no audio",
-    )
-    return any(marker in lowered for marker in markers)
+worker_manager = WorkerManager()
+# Limit concurrent transcriptions to 1 to prevent excessive CPU and RAM usage.
+_transcription_semaphore = asyncio.Semaphore(1)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    worker_manager.start_background_warmup()
+    try:
+        yield
+    finally:
+        await run_in_threadpool(worker_manager.shutdown)
 
 
 app = FastAPI(
     title="CropAdvisor Voice AI Service",
-    description="Multilingual speech recognition API (English, Tamil, Kannada) wrapping voice_router.",
-    version="1.0.0",
+    description="Multilingual speech recognition API (English, Tamil, Kannada) with persistent workers.",
+    version="1.1.0",
     default_response_class=UTF8JSONResponse,
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -290,36 +299,49 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Limit concurrent transcriptions to 1 to prevent excessive CPU and RAM usage.
-_transcription_semaphore = asyncio.Semaphore(1)
-
 
 @app.get("/health", response_class=UTF8JSONResponse)
 def health_check() -> UTF8JSONResponse:
-    """Report runtime dependency status separately from local model readiness."""
+    """Report runtime dependencies, local model cache readiness, and persistent worker state."""
     runtime_dependencies = _check_runtime_dependencies()
     model_readiness = {
         "whisper_small": _check_cached_model(WHISPER_REPO_ID, WHISPER_REQUIRED_FILES),
         "indic_conformer": _check_cached_model(INDIC_REPO_ID, INDIC_REQUIRED_FILES),
     }
+    worker_status = worker_manager.get_worker_status()
 
     runtime_ready = all(item["ready"] for item in runtime_dependencies.values())
     models_ready = all(item["ready"] for item in model_readiness.values())
-    overall_ok = runtime_ready and models_ready
+    workers_ready = (
+        worker_status["whisper_small"]["ready"]
+        and worker_status["indic_conformer"]["ready"]
+    )
+    is_warming = (
+        worker_status["whisper_small"]["state"] in ("loading", "restarting")
+        or worker_status["indic_conformer"]["state"] in ("loading", "restarting")
+    )
+
+    if runtime_ready and models_ready and workers_ready:
+        overall_status = "ok"
+        http_status = 200
+    elif is_warming and runtime_ready and models_ready:
+        overall_status = "warming_up"
+        http_status = 503
+    else:
+        overall_status = "degraded"
+        http_status = 503
 
     payload = {
-        "status": "ok" if overall_ok else "degraded",
+        "status": overall_status,
         "service": "cropadvisor-voice",
         "supported_languages": list(SUPPORTED_LANGUAGES),
         "max_upload_mb": MAX_UPLOAD_MB,
-        "transcription_busy": _transcription_semaphore.locked(),
+        "transcription_busy": _transcription_semaphore.locked() or worker_manager.is_inference_busy,
         "runtime_dependencies": runtime_dependencies,
         "model_readiness": model_readiness,
+        "worker_status": worker_status,
     }
-    return UTF8JSONResponse(
-        content=payload,
-        status_code=200 if overall_ok else 503,
-    )
+    return UTF8JSONResponse(content=payload, status_code=http_status)
 
 
 @app.post("/transcribe", response_class=UTF8JSONResponse)
@@ -331,7 +353,8 @@ async def transcribe_audio(
         description="Optional confirmed language code ('en', 'ta', or 'kn'). Omit for auto-detection.",
     ),
 ) -> dict[str, Any]:
-    """Transcribe an uploaded audio file using voice_router.process_audio."""
+    """Transcribe an uploaded audio file using persistent Whisper and IndicConformer workers."""
+    temp_dir: Optional[str] = None
     try:
         normalized_language = _normalize_language(language)
         extension = _resolve_upload_extension(file)
@@ -347,16 +370,16 @@ async def transcribe_audio(
             except ValueError:
                 pass
 
-        with tempfile.TemporaryDirectory(prefix="cropadvisor_voice_") as temp_dir:
-            temp_audio_path = Path(temp_dir) / f"upload{extension}"
-            await _save_upload_with_limit(file, temp_audio_path)
+        temp_dir = tempfile.mkdtemp(prefix="cropadvisor_voice_")
+        temp_audio_path = Path(temp_dir) / f"upload{extension}"
+        await _save_upload_with_limit(file, temp_audio_path)
 
-            async with _transcription_semaphore:
-                result = await run_in_threadpool(
-                    voice_router.process_audio,
-                    temp_audio_path,
-                    normalized_language,
-                )
+        async with _transcription_semaphore:
+            result = await run_in_threadpool(
+                worker_manager.process_audio,
+                temp_audio_path,
+                normalized_language,
+            )
 
         return result
 
@@ -364,30 +387,25 @@ async def transcribe_audio(
         raise
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except subprocess.CalledProcessError as exc:
-        logger.warning("FFmpeg audio conversion failed: %s", exc)
+    except AudioDecodeError as exc:
+        logger.warning("Audio decode failure in speech pipeline: %s", exc)
         raise HTTPException(
             status_code=400,
-            detail="Unable to decode or convert the uploaded audio file.",
+            detail="Uploaded audio file could not be decoded as valid speech audio.",
         ) from exc
+    except InferenceBusyError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except InferenceTimeoutError as exc:
+        logger.error("Transcription timed out: %s", exc)
+        raise HTTPException(status_code=504, detail=str(exc)) from exc
+    except WorkerUnavailableError as exc:
+        logger.error("Voice worker unavailable: %s", exc)
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except FileNotFoundError as exc:
         logger.exception("Voice pipeline file missing during transcription.")
         raise HTTPException(
             status_code=500,
             detail="Voice service runtime dependency is missing.",
-        ) from exc
-    except RuntimeError as exc:
-        message = str(exc)
-        if _is_audio_decode_error(message):
-            logger.warning("Audio decode failure in speech pipeline: %s", message)
-            raise HTTPException(
-                status_code=400,
-                detail="Uploaded audio file could not be decoded as valid speech audio.",
-            ) from exc
-        logger.exception("Speech recognition pipeline failed.")
-        raise HTTPException(
-            status_code=500,
-            detail="Speech recognition failed while processing the audio file.",
         ) from exc
     except Exception as exc:
         logger.exception("Unexpected error while transcribing audio.")
@@ -396,6 +414,8 @@ async def transcribe_audio(
             detail="Unexpected internal error during transcription.",
         ) from exc
     finally:
+        if temp_dir is not None:
+            worker_manager.cleanup_temp_dir(temp_dir)
         await file.close()
 
 
@@ -406,4 +426,5 @@ if __name__ == "__main__":
         app,
         host=os.getenv("VOICE_HOST", "127.0.0.1"),
         port=int(os.getenv("VOICE_PORT", "8001")),
+        workers=1,
     )

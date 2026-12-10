@@ -1,28 +1,51 @@
 # CropAdvisor Voice AI Service
 
-Multilingual speech-to-text microservice for **CropAdvisor**, supporting **English (`en`)**, **Tamil (`ta`)**, and **Kannada (`kn`)** via a FastAPI wrapper around `voice_router.process_audio`.
+Multilingual speech-to-text microservice for **CropAdvisor**, supporting **English (`en`)**, **Tamil (`ta`)**, and **Kannada (`kn`)** via a FastAPI service backed by persistent CPU model workers.
 
 ---
 
 ## Architecture
 
-The Voice AI module uses **two isolated Python 3.11 virtual environments** inside `voice/` so Whisper and IndicConformer dependencies never conflict:
+The Voice AI module keeps **two isolated Python 3.11 virtual environments** inside `voice/` so Whisper and IndicConformer dependencies never conflict, while keeping both models loaded in memory between requests:
 
-1. **`voice/.venv`** (API server + Whisper Small)
-   - Runs `voice/app.py` (FastAPI + basic `uvicorn` + `python-multipart`) on `127.0.0.1:8001`.
-   - Runs `voice/language_detector.py` and `voice/whisper_stt.py` (`Systran/faster-whisper-small`, `local_files_only=True`).
-2. **`voice/.venv-indic`** (AI4Bharat IndicConformer)
-   - Runs `voice/indic_stt.py` (`ai4bharat/indic-conformer-600m-multilingual`, `local_files_only=True`).
+1. **`voice/.venv`** (API server + persistent Whisper Small)
+   - Runs `voice/app.py` (FastAPI + basic `uvicorn` + `python-multipart`) on `127.0.0.1:8001` (`--workers 1`).
+   - `voice/whisper_engine.py` keeps **one** `WhisperModel("small", device="cpu", compute_type="int8", local_files_only=True)` instance resident in memory (~421 MB RSS) and pre-warms its CTranslate2 kernels on startup.
+   - In automatic language detection mode (`language` omitted), `detect_and_maybe_transcribe` runs `model.transcribe(...)` **once** and reuses its decoded `segments` directly when English is detected with sufficient confidence—avoiding double Whisper loading and double encoder passes.
+2. **`voice/.venv-indic`** (persistent AI4Bharat IndicConformer worker)
+   - `voice/indic_worker.py` runs as a long-lived child process under `voice/.venv-indic/Scripts/python.exe` (~2.83 GB RSS), keeping `ai4bharat/indic-conformer-600m-multilingual` (`local_files_only=True`) warm in memory.
+   - Communicates via newline-delimited UTF-8 JSON with unique request IDs (`id`) over `stdin`/`stdout`, redirecting third-party prints/C++ stdout to `stderr` and continuously draining `stderr` to prevent deadlocks.
    - Keeps `regex==2025.11.3` pinned to avoid Windows Application Control issues.
-3. **`voice/voice_router.py`**
-   - Orchestrates language detection, FFmpeg conversion to 16 kHz mono PCM WAV for Indic languages, and subprocess dispatch to the appropriate environment.
+3. **`voice/worker_manager.py`**
+   - Coordinates background warmup, FFmpeg 16 kHz mono WAV conversion (skipping FFmpeg when an uploaded `.wav` is already 16 kHz mono 16-bit PCM), startup/inference timeouts, automatic crash recovery/respawn, Windows Job Object process-tree cleanup (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`), and graceful shutdown.
+4. **Standalone CLI fallback (preserved)**
+   - `voice/language_detector.py`, `voice/whisper_stt.py`, `voice/indic_stt.py`, and `voice/voice_router.py` remain intact for standalone CLI testing.
 
 ### Key Operational Safeguards
 
-- **Single-concurrency inference**: `POST /transcribe` uses an `asyncio.Semaphore(1)` so only one transcription runs at a time, protecting CPU and RAM.
-- **Upload limit & cleanup**: Enforces a 15 MB upload limit (`VOICE_MAX_UPLOAD_MB=15`) while streaming chunks and deletes all temporary upload directories in `finally` blocks even when requests fail.
-- **Explicit CORS origins**: Configured via `VOICE_CORS_ORIGINS` (defaults to local frontend dev origins; wildcard `*` is rejected).
+- **Single Uvicorn worker & single-request concurrency**: Run with `--workers 1` so models are not duplicated across processes; `POST /transcribe` enforces `asyncio.Semaphore(1)` plus an inference lock so at most one transcription runs at a time.
+- **Safe timeout handling**: Timed-out `indic_worker.py` processes are terminated and reaped before releasing the lock and respawning; timed-out Whisper threads keep the concurrency guard active until the in-process thread completes, deferring temp-file cleanup until file handles are released.
+- **Upload limit & cleanup**: Enforces a 15 MB upload limit (`VOICE_MAX_UPLOAD_MB=15`) while streaming chunks and removes temporary upload directories on both success and failure.
+- **Explicit CORS origins**: Configured via `VOICE_CORS_ORIGINS` (defaults to local frontend dev origins; wildcard `*` is ignored).
 - **UTF-8 multilingual JSON**: Responses use `application/json; charset=utf-8` with `ensure_ascii=False` so Tamil and Kannada scripts return as native Unicode text.
+
+---
+
+## Measured Performance (CPU, Offline Mode)
+
+Measured locally on CPU (`12` logical cores, `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`) using the sample recordings in `voice/`:
+
+| Case | File / Mode | Baseline (Cold per Request) | Optimized Warm Avg (3 runs) | Optimized Warm Median | Speedup (Median) |
+| --- | --- | --- | --- | --- | --- |
+| `en_auto` | `english.m4a` (auto) | 20.95s | 9.08s | 6.44s | ~3.3x |
+| `en_explicit` | `english.m4a` (`en`) | 10.33s | 3.55s | 3.62s | ~2.9x |
+| `ta_auto` | `tamil.m4a` (auto) | 56.35s | 5.03s | 5.06s | ~11.1x |
+| `ta_explicit` | `tamil.m4a` (`ta`) | 44.90s | 1.38s | 1.42s | ~31.6x |
+| `kn_auto` | `kannada.m4a` (auto, confirmation) | 11.12s | 3.44s | 3.26s | ~3.4x |
+| `kn_explicit` | `kannada.m4a` (`kn`) | 45.10s | 1.84s | 1.98s | ~22.8x |
+
+- **Cold-start server warmup**: ~50s (loading Whisper Small ~8.5s and IndicConformer ~41.4s in parallel).
+- **Resident RAM**: ~421 MB RSS (`voice/.venv`, peak ~721 MB) + ~2,831 MB RSS (`voice/.venv-indic`, peak ~2,835 MB) = **~3.25 GB total RSS**.
 
 ---
 
@@ -30,7 +53,7 @@ The Voice AI module uses **two isolated Python 3.11 virtual environments** insid
 
 - **Python 3.11**
 - **FFmpeg** installed and available on `PATH` (`ffmpeg -version`)
-- Locally cached HuggingFace models (`local_files_only=True` is enforced by the pipeline):
+- Locally cached HuggingFace models (`local_files_only=True` is enforced):
   - `Systran/faster-whisper-small`
   - `ai4bharat/indic-conformer-600m-multilingual`
 
@@ -62,16 +85,16 @@ voice\.venv-indic\Scripts\python.exe -m pip check
 
 ## Running the Service
 
-From the repository root:
+Always launch with a **single Uvicorn worker (`--workers 1`)** from the repository root:
 
 ```powershell
-voice\.venv\Scripts\python.exe -m uvicorn voice.app:app --host 127.0.0.1 --port 8001
+voice\.venv\Scripts\python.exe -m uvicorn voice.app:app --host 127.0.0.1 --port 8001 --workers 1
 ```
 
 Or from inside `voice/`:
 
 ```powershell
-.\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8001
+.\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8001 --workers 1
 ```
 
 Interactive OpenAPI docs are available locally at:
@@ -86,6 +109,9 @@ Interactive OpenAPI docs are available locally at:
 | `VOICE_PORT` | `8001` | Bind port when running `python voice/app.py`. |
 | `VOICE_MAX_UPLOAD_MB` | `15` | Maximum uploaded audio file size in MiB. |
 | `VOICE_CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173` | Comma-separated explicit frontend origins allowed for CORS (`*` is ignored). |
+| `VOICE_WHISPER_THREADS` | `min(6, max(4, cpu_count // 2))` | CPU threads allocated to Whisper Small (`ctranslate2`). |
+| `VOICE_WORKER_STARTUP_TIMEOUT_S` | `120` | Maximum seconds to wait for worker initialization/recovery. |
+| `VOICE_INFERENCE_TIMEOUT_S` | `60` | Maximum seconds allowed per FFmpeg conversion or inference request. |
 
 ---
 
@@ -93,9 +119,9 @@ Interactive OpenAPI docs are available locally at:
 
 ### `GET /health`
 
-Checks **runtime dependencies** (virtual environments, FFmpeg, pipeline scripts) separately from **local model readiness** (HuggingFace cache files on disk). Does not load AI models into RAM or download files.
+Checks **runtime dependencies**, **local model cache readiness**, and **live persistent worker status** (including per-process RSS/peak RAM). Does not trigger inference or downloads.
 
-#### Response (`200 OK` when healthy, `503 Service Unavailable` when `degraded`)
+#### Response (`200 OK` when `"status": "ok"`, `503 Service Unavailable` when `"warming_up"` or `"degraded"`)
 
 ```json
 {
@@ -123,6 +149,26 @@ Checks **runtime dependencies** (virtual environments, FFmpeg, pipeline scripts)
       "local_files_only": true,
       "missing_files": []
     }
+  },
+  "worker_status": {
+    "whisper_small": {
+      "ready": true,
+      "state": "ready",
+      "load_seconds": 8.508,
+      "pid": 5368,
+      "memory_mb": { "rss_mb": 420.9, "peak_rss_mb": 721.4 },
+      "error": null
+    },
+    "indic_conformer": {
+      "ready": true,
+      "state": "ready",
+      "load_seconds": 41.373,
+      "pid": 23516,
+      "restarts": 0,
+      "memory_mb": { "rss_mb": 2830.6, "peak_rss_mb": 2835.3 },
+      "error": null
+    },
+    "total_rss_mb": 3251.5
   }
 }
 ```
@@ -147,7 +193,7 @@ Transcribes an uploaded audio file.
   "status": "success",
   "language": "en",
   "engine": "whisper-small",
-  "text": "What fertilizer should I use for paddy?"
+  "text": "My tomato plant leaves are turning yellow. What should I do to protect my crops?"
 }
 ```
 
@@ -158,7 +204,7 @@ For Tamil (`ta`) or Kannada (`kn`), `engine` is `"indic-conformer"` and `text` i
   "status": "success",
   "language": "ta",
   "engine": "indic-conformer",
-  "text": "நெல் பயிருக்கு எந்த உரம் போடலாம்"
+  "text": "என்ன்னுடைய தக்காளிச் செடியின் இலைகள் மஞ்சள் நிறமாக மாறுகின்றன நான் என்ன செய்ய வேண்டும்"
 }
 ```
 
@@ -170,8 +216,8 @@ When `language` is omitted and confidence `< 60%`, margin between top two langua
 {
   "status": "confirmation_required",
   "language": "kn",
-  "confidence": 48.21,
-  "margin": 7.54,
+  "confidence": 37.61,
+  "margin": 4.39,
   "needs_confirmation": true
 }
 ```
@@ -192,7 +238,8 @@ All errors return JSON with a `detail` message:
 | `415 Unsupported Media Type` | Unsupported file extension or non-audio MIME type. |
 | `422 Unprocessable Entity` | Missing `file` field or invalid `language` value (must be `en`, `ta`, or `kn`). |
 | `500 Internal Server Error` | Unexpected failure in the speech pipeline or missing runtime executable. |
-| `503 Service Unavailable` | Returned by `GET /health` when runtime dependencies or local models are not ready. |
+| `503 Service Unavailable` | Service warming up (`GET /health`), worker unavailable, or a timed-out in-process Whisper inference is still finishing. |
+| `504 Gateway Timeout` | FFmpeg conversion or model inference exceeded `VOICE_INFERENCE_TIMEOUT_S`. |
 
 ---
 
