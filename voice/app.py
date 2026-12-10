@@ -15,11 +15,18 @@ from typing import Any, Optional
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from huggingface_hub import try_to_load_from_cache
+from pydantic import BaseModel, Field
 
 try:
     from . import voice_router
+    from .tts_client import (
+        FISH_TTS_MODEL,
+        FishAudioTTSClient,
+        TTSFallbackError,
+        TTSValidationError,
+    )
     from .worker_manager import (
         AudioDecodeError,
         InferenceBusyError,
@@ -29,6 +36,12 @@ try:
     )
 except ImportError:
     import voice_router
+    from tts_client import (
+        FISH_TTS_MODEL,
+        FishAudioTTSClient,
+        TTSFallbackError,
+        TTSValidationError,
+    )
     from worker_manager import (
         AudioDecodeError,
         InferenceBusyError,
@@ -49,6 +62,7 @@ PIPELINE_SCRIPTS = (
     "whisper_engine.py",
     "indic_worker.py",
     "worker_manager.py",
+    "tts_client.py",
 )
 
 WHISPER_REPO_ID = "Systran/faster-whisper-small"
@@ -270,8 +284,14 @@ async def _save_upload_with_limit(upload: UploadFile, target_path: Path) -> int:
 
 
 worker_manager = WorkerManager()
+tts_client = FishAudioTTSClient()
 # Limit concurrent transcriptions to 1 to prevent excessive CPU and RAM usage.
 _transcription_semaphore = asyncio.Semaphore(1)
+
+
+class SynthesizeRequest(BaseModel):
+    text: str = Field(..., description="Text to synthesize into MP3 audio.")
+    language: str = Field(..., description="Target language code ('en', 'ta', or 'kn').")
 
 
 @asynccontextmanager
@@ -334,12 +354,14 @@ def health_check() -> UTF8JSONResponse:
     payload = {
         "status": overall_status,
         "service": "cropadvisor-voice",
+        "stt_mode": "offline",
         "supported_languages": list(SUPPORTED_LANGUAGES),
         "max_upload_mb": MAX_UPLOAD_MB,
         "transcription_busy": _transcription_semaphore.locked() or worker_manager.is_inference_busy,
         "runtime_dependencies": runtime_dependencies,
         "model_readiness": model_readiness,
         "worker_status": worker_status,
+        "tts": tts_client.get_status(),
     }
     return UTF8JSONResponse(content=payload, status_code=http_status)
 
@@ -417,6 +439,45 @@ async def transcribe_audio(
         if temp_dir is not None:
             worker_manager.cleanup_temp_dir(temp_dir)
         await file.close()
+
+
+@app.post("/synthesize")
+async def synthesize_speech(payload: SynthesizeRequest) -> Response:
+    """Synthesize text to MP3 audio via Fish Audio (s3-pro-free), signaling offline fallback on outages."""
+    try:
+        audio_bytes = await tts_client.synthesize(payload.text, payload.language)
+        return Response(
+            content=audio_bytes,
+            media_type="audio/mpeg",
+            headers={
+                "Content-Disposition": 'inline; filename="speech.mp3"',
+                "Cache-Control": "no-store",
+                "Pragma": "no-cache",
+                "X-TTS-Provider": "fish-audio",
+                "X-TTS-Model": FISH_TTS_MODEL,
+            },
+        )
+    except TTSValidationError as exc:
+        return UTF8JSONResponse(
+            status_code=422,
+            content={
+                "detail": str(exc),
+                "error_code": "tts_validation_error",
+                "fallback_required": False,
+            },
+        )
+    except TTSFallbackError as exc:
+        return UTF8JSONResponse(
+            status_code=exc.status_code,
+            content=exc.to_payload(),
+        )
+    except Exception:
+        logger.exception("Unexpected error during TTS synthesis.")
+        fallback = TTSFallbackError(status_code=503, reason="provider_error")
+        return UTF8JSONResponse(
+            status_code=fallback.status_code,
+            content=fallback.to_payload(),
+        )
 
 
 if __name__ == "__main__":

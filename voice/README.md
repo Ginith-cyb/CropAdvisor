@@ -1,6 +1,6 @@
 # CropAdvisor Voice AI Service
 
-Multilingual speech-to-text microservice for **CropAdvisor**, supporting **English (`en`)**, **Tamil (`ta`)**, and **Kannada (`kn`)** via a FastAPI service backed by persistent CPU model workers.
+Multilingual speech-to-text (STT) and Fish Audio text-to-speech (TTS) microservice for **CropAdvisor**, supporting **English (`en`)**, **Tamil (`ta`)**, and **Kannada (`kn`)**.
 
 ---
 
@@ -18,7 +18,10 @@ The Voice AI module keeps **two isolated Python 3.11 virtual environments** insi
    - Keeps `regex==2025.11.3` pinned to avoid Windows Application Control issues.
 3. **`voice/worker_manager.py`**
    - Coordinates background warmup, FFmpeg 16 kHz mono WAV conversion (skipping FFmpeg when an uploaded `.wav` is already 16 kHz mono 16-bit PCM), startup/inference timeouts, automatic crash recovery/respawn, Windows Job Object process-tree cleanup (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`), and graceful shutdown.
-4. **Standalone CLI fallback (preserved)**
+4. **`voice/tts_client.py`** (Fish Audio TTS client)
+   - Integrates `https://api.fish.audio/v1/tts` locked exclusively to the free-tier **`s3-pro-free`** model (never switches to paid models).
+   - Reads `FISH_API_KEY` from server-side environment variables only (never hardcoded, logged, or returned), validates MP3 audio payloads, enforces bounded total timeout + `Retry-After` handling without retrying ambiguous post-connect timeouts, limits concurrent TTS calls, and signals structured offline fallback (`fallback_required: true`) when unavailable.
+5. **Standalone CLI fallback (preserved)**
    - `voice/language_detector.py`, `voice/whisper_stt.py`, `voice/indic_stt.py`, and `voice/voice_router.py` remain intact for standalone CLI testing.
 
 ### Key Operational Safeguards
@@ -112,6 +115,16 @@ Interactive OpenAPI docs are available locally at:
 | `VOICE_WHISPER_THREADS` | `min(6, max(4, cpu_count // 2))` | CPU threads allocated to Whisper Small (`ctranslate2`). |
 | `VOICE_WORKER_STARTUP_TIMEOUT_S` | `120` | Maximum seconds to wait for worker initialization/recovery. |
 | `VOICE_INFERENCE_TIMEOUT_S` | `60` | Maximum seconds allowed per FFmpeg conversion or inference request. |
+| `FISH_API_KEY` | *(unset)* | Required server-side Bearer key for Fish Audio `s3-pro-free` TTS (never expose or commit). |
+| `FISH_VOICE_ID_EN` | *(unset)* | Optional Fish Audio voice `reference_id` for English (`en`). |
+| `FISH_VOICE_ID_TA` | *(unset)* | Optional Fish Audio voice `reference_id` for Tamil (`ta`). |
+| `FISH_VOICE_ID_KN` | *(unset)* | Optional Fish Audio voice `reference_id` for Kannada (`kn`). |
+| `FISH_VOICE_ID_DEFAULT` | *(unset)* | Optional fallback Fish Audio `reference_id` if a language-specific ID is unset. |
+| `FISH_TTS_MAX_TEXT_CHARS` | `1000` | Maximum characters allowed per `POST /synthesize` request. |
+| `FISH_TTS_TIMEOUT_S` | `15` | Per-attempt HTTP timeout (seconds) for Fish Audio requests. |
+| `FISH_TTS_TOTAL_TIMEOUT_S` | `25` | Bounded total timeout (seconds) across all retries for one `POST /synthesize` call. |
+| `FISH_TTS_MAX_RETRIES` | `2` | Maximum retries on pre-connect errors, `429`, or `503` (never retries post-connect timeouts). |
+| `FISH_TTS_MAX_CONCURRENCY` | `2` | Maximum simultaneous outbound Fish Audio TTS requests. |
 
 ---
 
@@ -127,6 +140,7 @@ Checks **runtime dependencies**, **local model cache readiness**, and **live per
 {
   "status": "ok",
   "service": "cropadvisor-voice",
+  "stt_mode": "offline",
   "supported_languages": ["en", "ta", "kn"],
   "max_upload_mb": 15,
   "transcription_busy": false,
@@ -169,9 +183,21 @@ Checks **runtime dependencies**, **local model cache readiness**, and **live per
       "error": null
     },
     "total_rss_mb": 3251.5
+  },
+  "tts": {
+    "configured": true,
+    "mode": "online",
+    "provider": "fish-audio",
+    "model": "s3-pro-free",
+    "output_format": "mp3",
+    "max_text_chars": 1000,
+    "offline_fallback_required": false,
+    "voice_ids_configured": { "en": false, "ta": false, "kn": false }
   }
 }
 ```
+
+> Note: Overall HTTP `200`/`503` readiness reflects the **offline STT** runtime and models. If `FISH_API_KEY` is unset, `GET /health` still returns `200` for STT while reporting `"tts": {"configured": false, "offline_fallback_required": true, ...}`.
 
 ---
 
@@ -243,7 +269,95 @@ All errors return JSON with a `detail` message:
 
 ---
 
+### `POST /synthesize`
+
+Synthesizes advisory text into **MP3 audio** (`audio/mpeg`) using Fish Audio's **`s3-pro-free`** model.
+
+#### Request (`application/json`)
+
+```json
+{
+  "text": "Apply neem oil spray in the evening to control aphids.",
+  "language": "en"
+}
+```
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `text` | String | Yes | Non-empty text to speak (`1` to `FISH_TTS_MAX_TEXT_CHARS`, default `1000` chars). |
+| `language` | String | Yes | Language code: `en`, `ta`, or `kn`. |
+
+#### Success Response (`200 OK`)
+
+- **Content-Type:** `audio/mpeg`
+- **Headers:** `Cache-Control: no-store`, `Pragma: no-cache`, `Content-Disposition: inline; filename="speech.mp3"`, `X-TTS-Provider: fish-audio`, `X-TTS-Model: s3-pro-free`
+- **Body:** Binary MP3 audio bytes.
+
+#### Error Distinction: Client Validation vs. Offline Fallback Required
+
+1. **Client Validation Error (`422 Unprocessable Entity`, `fallback_required: false`)** — invalid language, empty text, or text exceeding `max_text_chars`:
+
+```json
+{
+  "detail": "Text must not be empty.",
+  "error_code": "tts_validation_error",
+  "fallback_required": false
+}
+```
+
+2. **Online Provider Unavailable (`429` / `502` / `503` / `504`, `fallback_required: true`)** — missing `FISH_API_KEY`, offline/network error, timeout, rate limit, auth/quota error, or invalid upstream audio:
+
+```json
+{
+  "detail": "Online TTS provider is unavailable; offline TTS fallback is required.",
+  "error_code": "tts_offline_fallback_required",
+  "fallback_required": true,
+  "provider": "fish-audio",
+  "model": "s3-pro-free",
+  "reason": "network_unavailable"
+}
+```
+
+Possible `reason` values: `missing_api_key`, `network_unavailable`, `timeout`, `rate_limited`, `auth_failed`, `billing_or_quota`, `provider_error`.
+
+---
+
 ## Quick Test Examples
+
+### Manual Live Fish Audio TTS Testing (`en`, `ta`, `kn`)
+
+Set your API key (and optional per-language `FISH_VOICE_ID_*`) in the server terminal **only**—never commit or print it:
+
+```powershell
+$env:FISH_API_KEY = "<your-fish-api-key>"
+# Optional per-language speaker IDs:
+# $env:FISH_VOICE_ID_EN = "<english-reference-id>"
+# $env:FISH_VOICE_ID_TA = "<tamil-reference-id>"
+# $env:FISH_VOICE_ID_KN = "<kannada-reference-id>"
+
+voice\.venv\Scripts\python.exe -m uvicorn voice.app:app --host 127.0.0.1 --port 8001 --workers 1
+```
+
+In a second terminal, test all three languages and verify `tts.configured: true` in `/health`:
+
+```powershell
+# 1. Confirm TTS readiness (key is never shown)
+Invoke-RestMethod http://127.0.0.1:8001/health | ConvertTo-Json -Depth 5
+
+# 2. English MP3
+curl.exe -X POST http://127.0.0.1:8001/synthesize `
+  -H "Content-Type: application/json" `
+  -d '{"text":"Water your tomato plants early in the morning.","language":"en"}' `
+  --output test_en.mp3
+
+# 3. Tamil MP3 (UTF-8 JSON via file to avoid PowerShell encoding quirks)
+'{"text":"தக்காளி செடிகளுக்கு காலையில் நீர் பாய்ச்சவும்.","language":"ta"}' | Set-Content -Encoding utf8 req_ta.json
+curl.exe -X POST http://127.0.0.1:8001/synthesize -H "Content-Type: application/json; charset=utf-8" --data-binary "@req_ta.json" --output test_ta.mp3
+
+# 4. Kannada MP3
+'{"text":"ಟೊಮೆಟೊ ಗಿಡಗಳಿಗೆ ಬೆಳಗ್ಗೆ ನೀರು ಹಾಕಿ.","language":"kn"}' | Set-Content -Encoding utf8 req_kn.json
+curl.exe -X POST http://127.0.0.1:8001/synthesize -H "Content-Type: application/json; charset=utf-8" --data-binary "@req_kn.json" --output test_kn.mp3
+```
 
 ### `curl`
 
@@ -281,5 +395,6 @@ const data = await response.json();
 
 ## Current Scope Notes
 
-- Covers speech recognition (`GET /health` and `POST /transcribe`) on local CPU environments.
-- Text-to-speech (Fish Audio) and offline mobile execution are not implemented in this service.
+- Offline speech recognition (`GET /health`, `POST /transcribe`) runs locally on CPU.
+- Online Text-to-Speech (`POST /synthesize`) uses Fish Audio `s3-pro-free` and returns structured `fallback_required: true` errors when offline/unavailable.
+- Local/offline TTS fallback implementation and offline mobile execution are not implemented in this module.
