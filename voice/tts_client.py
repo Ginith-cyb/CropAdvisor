@@ -193,7 +193,12 @@ class FishAudioTTSClient:
 
         return cleaned_text, norm_lang
 
-    async def synthesize(self, text: str, language: str) -> bytes:
+    async def synthesize(
+        self,
+        text: str,
+        language: str,
+        max_retries_override: Optional[int] = None,
+    ) -> bytes:
         """Synthesize speech to MP3 bytes via Fish Audio s3-pro-free."""
         cleaned_text, norm_lang = self.validate_input(text, language)
 
@@ -219,12 +224,14 @@ class FishAudioTTSClient:
             "model": FISH_TTS_MODEL,
         }
 
+        retries = self.max_retries if max_retries_override is None else max(0, max_retries_override)
         async with self._semaphore:
             return await self._send_with_bounded_retries(
                 payload=payload,
                 headers=headers,
                 language=norm_lang,
                 text_len=len(cleaned_text),
+                max_retries=retries,
             )
 
     async def _send_with_bounded_retries(
@@ -233,9 +240,11 @@ class FishAudioTTSClient:
         headers: dict[str, str],
         language: str,
         text_len: int,
+        max_retries: Optional[int] = None,
     ) -> bytes:
         deadline = time.monotonic() + self.total_timeout_s
-        max_attempts = 1 + self.max_retries
+        retries = self.max_retries if max_retries is None else max(0, max_retries)
+        max_attempts = 1 + retries
 
         client_kwargs: dict[str, Any] = {}
         if self._transport is not None:

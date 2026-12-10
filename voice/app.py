@@ -21,6 +21,13 @@ from pydantic import BaseModel, Field
 
 try:
     from . import voice_router
+    from .offline_tts import (
+        ESPEAK_ENGINE,
+        EspeakDiagnosticEngine,
+        NEURAL_TTS_ENGINE,
+        NeuralTTSEngine,
+        OfflineTTSUnavailableError,
+    )
     from .tts_client import (
         FISH_TTS_MODEL,
         FishAudioTTSClient,
@@ -36,6 +43,13 @@ try:
     )
 except ImportError:
     import voice_router
+    from offline_tts import (
+        ESPEAK_ENGINE,
+        EspeakDiagnosticEngine,
+        NEURAL_TTS_ENGINE,
+        NeuralTTSEngine,
+        OfflineTTSUnavailableError,
+    )
     from tts_client import (
         FISH_TTS_MODEL,
         FishAudioTTSClient,
@@ -63,6 +77,8 @@ PIPELINE_SCRIPTS = (
     "indic_worker.py",
     "worker_manager.py",
     "tts_client.py",
+    "offline_tts.py",
+    "neural_tts_worker.py",
 )
 
 WHISPER_REPO_ID = "Systran/faster-whisper-small"
@@ -285,22 +301,98 @@ async def _save_upload_with_limit(upload: UploadFile, target_path: Path) -> int:
 
 worker_manager = WorkerManager()
 tts_client = FishAudioTTSClient()
+offline_tts = NeuralTTSEngine()
+espeak_diagnostic = EspeakDiagnosticEngine()
 # Limit concurrent transcriptions to 1 to prevent excessive CPU and RAM usage.
 _transcription_semaphore = asyncio.Semaphore(1)
+
+SUPPORTED_TTS_MODES = ("auto", "online", "offline", "espeak", "espeak-ng")
+TTS_EXPOSED_HEADERS = [
+    "Content-Disposition",
+    "Cache-Control",
+    "X-TTS-Engine",
+    "X-TTS-Provider",
+    "X-TTS-Model",
+    "X-TTS-Mode",
+    "X-TTS-Fallback-Used",
+    "X-TTS-Fallback-Reason",
+]
 
 
 class SynthesizeRequest(BaseModel):
     text: str = Field(..., description="Text to synthesize into MP3 audio.")
     language: str = Field(..., description="Target language code ('en', 'ta', or 'kn').")
+    mode: Optional[str] = Field(
+        default=None,
+        description="Optional TTS mode: 'auto' (default), 'online', 'offline', or diagnostic 'espeak'.",
+    )
+
+
+def _resolve_tts_mode(requested_mode: Optional[str]) -> str:
+    raw = requested_mode if requested_mode is not None else os.getenv("VOICE_TTS_MODE", "auto")
+    normalized = (raw or "auto").strip().lower()
+    if not normalized:
+        normalized = "auto"
+    if normalized not in SUPPORTED_TTS_MODES:
+        raise TTSValidationError(
+            f"Unsupported TTS mode '{raw}'. Supported modes: {', '.join(SUPPORTED_TTS_MODES)}."
+        )
+    return normalized
+
+
+def _mp3_response(
+    mp3_bytes: bytes,
+    *,
+    engine: str,
+    provider: str,
+    mode_label: str,
+    fallback_used: bool,
+    model: Optional[str] = None,
+    fallback_reason: Optional[str] = None,
+) -> Response:
+    headers = {
+        "Content-Disposition": 'inline; filename="speech.mp3"',
+        "Cache-Control": "no-store",
+        "Pragma": "no-cache",
+        "X-TTS-Engine": engine,
+        "X-TTS-Provider": provider,
+        "X-TTS-Mode": mode_label,
+        "X-TTS-Fallback-Used": "true" if fallback_used else "false",
+    }
+    if model:
+        headers["X-TTS-Model"] = model
+    if fallback_reason:
+        headers["X-TTS-Fallback-Reason"] = fallback_reason
+    return Response(content=mp3_bytes, media_type="audio/mpeg", headers=headers)
+
+
+def _build_tts_health() -> dict[str, Any]:
+    online_status = tts_client.get_status()
+    offline_status = offline_tts.get_status()
+    try:
+        effective_mode = _resolve_tts_mode(None)
+    except TTSValidationError:
+        effective_mode = "auto"
+
+    return {
+        **online_status,
+        "effective_mode": effective_mode,
+        "ready": bool(online_status["configured"] or offline_status["available"]),
+        "offline": offline_status,
+    }
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     worker_manager.start_background_warmup()
+    offline_tts.start_background_warmup()
     try:
         yield
     finally:
-        await run_in_threadpool(worker_manager.shutdown)
+        await asyncio.gather(
+            run_in_threadpool(worker_manager.shutdown),
+            run_in_threadpool(offline_tts.shutdown),
+        )
 
 
 app = FastAPI(
@@ -317,6 +409,7 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
+    expose_headers=TTS_EXPOSED_HEADERS,
 )
 
 
@@ -329,6 +422,10 @@ def health_check() -> UTF8JSONResponse:
         "indic_conformer": _check_cached_model(INDIC_REPO_ID, INDIC_REQUIRED_FILES),
     }
     worker_status = worker_manager.get_worker_status()
+    tts_health = _build_tts_health()
+    tts_off_mem = (tts_health["offline"] or {}).get("memory_mb") or {}
+    stt_rss = worker_status.get("total_rss_mb") or 0.0
+    combined_rss_mb = round(stt_rss + (tts_off_mem.get("rss_mb") or 0.0), 1)
 
     runtime_ready = all(item["ready"] for item in runtime_dependencies.values())
     models_ready = all(item["ready"] for item in model_readiness.values())
@@ -339,9 +436,10 @@ def health_check() -> UTF8JSONResponse:
     is_warming = (
         worker_status["whisper_small"]["state"] in ("loading", "restarting")
         or worker_status["indic_conformer"]["state"] in ("loading", "restarting")
+        or tts_health["offline"]["state"] in ("loading", "restarting")
     )
 
-    if runtime_ready and models_ready and workers_ready:
+    if runtime_ready and models_ready and workers_ready and not is_warming:
         overall_status = "ok"
         http_status = 200
     elif is_warming and runtime_ready and models_ready:
@@ -358,10 +456,11 @@ def health_check() -> UTF8JSONResponse:
         "supported_languages": list(SUPPORTED_LANGUAGES),
         "max_upload_mb": MAX_UPLOAD_MB,
         "transcription_busy": _transcription_semaphore.locked() or worker_manager.is_inference_busy,
+        "combined_voice_rss_mb": combined_rss_mb,
         "runtime_dependencies": runtime_dependencies,
         "model_readiness": model_readiness,
         "worker_status": worker_status,
-        "tts": tts_client.get_status(),
+        "tts": tts_health,
     }
     return UTF8JSONResponse(content=payload, status_code=http_status)
 
@@ -443,20 +542,83 @@ async def transcribe_audio(
 
 @app.post("/synthesize")
 async def synthesize_speech(payload: SynthesizeRequest) -> Response:
-    """Synthesize text to MP3 audio via Fish Audio (s3-pro-free), signaling offline fallback on outages."""
+    """Synthesize text to MP3 audio via Fish Audio (s3-pro-free) with automatic/explicit MMS-TTS offline fallback."""
     try:
-        audio_bytes = await tts_client.synthesize(payload.text, payload.language)
-        return Response(
-            content=audio_bytes,
-            media_type="audio/mpeg",
-            headers={
-                "Content-Disposition": 'inline; filename="speech.mp3"',
-                "Cache-Control": "no-store",
-                "Pragma": "no-cache",
-                "X-TTS-Provider": "fish-audio",
-                "X-TTS-Model": FISH_TTS_MODEL,
-            },
-        )
+        mode = _resolve_tts_mode(payload.mode)
+        tts_client.validate_input(payload.text, payload.language)
+
+        if mode in ("espeak", "espeak-ng"):
+            mp3_bytes = await espeak_diagnostic.synthesize(payload.text, payload.language)
+            return _mp3_response(
+                mp3_bytes,
+                engine=ESPEAK_ENGINE,
+                provider=ESPEAK_ENGINE,
+                mode_label="diagnostic-offline",
+                fallback_used=False,
+            )
+
+        if mode == "offline":
+            mp3_bytes, meta = await offline_tts.synthesize(payload.text, payload.language)
+            return _mp3_response(
+                mp3_bytes,
+                engine=NEURAL_TTS_ENGINE,
+                provider=NEURAL_TTS_ENGINE,
+                model=meta.get("model"),
+                mode_label="offline",
+                fallback_used=False,
+            )
+
+        if mode == "online":
+            mp3_bytes = await tts_client.synthesize(payload.text, payload.language)
+            return _mp3_response(
+                mp3_bytes,
+                engine="fish-audio",
+                provider="fish-audio",
+                model=FISH_TTS_MODEL,
+                mode_label="online",
+                fallback_used=False,
+            )
+
+        # mode == "auto": fast single-attempt online synthesis, automatic fallback to offline MMS-TTS.
+        offline_available = offline_tts.get_status()["available"]
+        try:
+            mp3_bytes = await tts_client.synthesize(
+                payload.text,
+                payload.language,
+                max_retries_override=0 if offline_available else None,
+            )
+            return _mp3_response(
+                mp3_bytes,
+                engine="fish-audio",
+                provider="fish-audio",
+                model=FISH_TTS_MODEL,
+                mode_label="online",
+                fallback_used=False,
+            )
+        except TTSFallbackError as online_err:
+            if not offline_available:
+                err_payload = online_err.to_payload()
+                err_payload["offline_tts_available"] = False
+                return UTF8JSONResponse(status_code=online_err.status_code, content=err_payload)
+
+            logger.info("Online TTS unavailable (%s); falling back to offline MMS-TTS.", online_err.reason)
+            try:
+                mp3_bytes, meta = await offline_tts.synthesize(payload.text, payload.language)
+                return _mp3_response(
+                    mp3_bytes,
+                    engine=NEURAL_TTS_ENGINE,
+                    provider=NEURAL_TTS_ENGINE,
+                    model=meta.get("model"),
+                    mode_label="offline",
+                    fallback_used=True,
+                    fallback_reason=online_err.reason,
+                )
+            except OfflineTTSUnavailableError as off_err:
+                err_payload = online_err.to_payload()
+                err_payload["offline_tts_available"] = False
+                err_payload["offline_error_reason"] = off_err.reason
+                return UTF8JSONResponse(status_code=off_err.status_code, content=err_payload)
+
     except TTSValidationError as exc:
         return UTF8JSONResponse(
             status_code=422,
@@ -466,17 +628,32 @@ async def synthesize_speech(payload: SynthesizeRequest) -> Response:
                 "fallback_required": False,
             },
         )
-    except TTSFallbackError as exc:
+    except OfflineTTSUnavailableError as exc:
         return UTF8JSONResponse(
             status_code=exc.status_code,
-            content=exc.to_payload(),
+            content={
+                "detail": exc.detail,
+                "error_code": "tts_offline_unavailable",
+                "fallback_required": True,
+                "offline_tts_available": False,
+                "reason": exc.reason,
+            },
+        )
+    except TTSFallbackError as exc:
+        err_payload = exc.to_payload()
+        err_payload["offline_tts_available"] = offline_tts.get_status()["available"]
+        return UTF8JSONResponse(
+            status_code=exc.status_code,
+            content=err_payload,
         )
     except Exception:
         logger.exception("Unexpected error during TTS synthesis.")
         fallback = TTSFallbackError(status_code=503, reason="provider_error")
+        err_payload = fallback.to_payload()
+        err_payload["offline_tts_available"] = offline_tts.get_status()["available"]
         return UTF8JSONResponse(
             status_code=fallback.status_code,
-            content=fallback.to_payload(),
+            content=err_payload,
         )
 
 

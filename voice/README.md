@@ -1,6 +1,6 @@
 # CropAdvisor Voice AI Service
 
-Multilingual speech-to-text (STT) and Fish Audio text-to-speech (TTS) microservice for **CropAdvisor**, supporting **English (`en`)**, **Tamil (`ta`)**, and **Kannada (`kn`)**.
+Multilingual speech-to-text (STT) and hybrid online/offline text-to-speech (TTS) microservice for **CropAdvisor**, supporting **English (`en`)**, **Tamil (`ta`)**, and **Kannada (`kn`)**.
 
 ---
 
@@ -18,10 +18,15 @@ The Voice AI module keeps **two isolated Python 3.11 virtual environments** insi
    - Keeps `regex==2025.11.3` pinned to avoid Windows Application Control issues.
 3. **`voice/worker_manager.py`**
    - Coordinates background warmup, FFmpeg 16 kHz mono WAV conversion (skipping FFmpeg when an uploaded `.wav` is already 16 kHz mono 16-bit PCM), startup/inference timeouts, automatic crash recovery/respawn, Windows Job Object process-tree cleanup (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`), and graceful shutdown.
-4. **`voice/tts_client.py`** (Fish Audio TTS client)
+4. **`voice/tts_client.py`** (Online Fish Audio TTS client)
    - Integrates `https://api.fish.audio/v1/tts` locked exclusively to the free-tier **`s3-pro-free`** model (never switches to paid models).
-   - Reads `FISH_API_KEY` from server-side environment variables only (never hardcoded, logged, or returned), validates MP3 audio payloads, enforces bounded total timeout + `Retry-After` handling without retrying ambiguous post-connect timeouts, limits concurrent TTS calls, and signals structured offline fallback (`fallback_required: true`) when unavailable.
-5. **Standalone CLI fallback (preserved)**
+   - Reads `FISH_API_KEY` from server-side environment variables only (never hardcoded, logged, or passed to subprocesses), validates MP3 audio payloads, enforces bounded total timeout + `Retry-After` handling without retrying ambiguous post-connect timeouts, limits concurrent TTS calls, and uses a single fast online attempt in `auto` mode when offline fallback is available.
+5. **`voice/neural_tts_worker.py` & `voice/offline_tts.py`** (Offline Meta MMS-TTS + FFmpeg MP3 engine)
+   - `neural_tts_worker.py` runs inside `voice/.venv-indic` (`torch==2.15.0+cpu`, `transformers==5.27.0`, `regex==2025.11.3`) using locally cached Safetensors models (`facebook/mms-tts-eng`, `facebook/mms-tts-tam`, `facebook/mms-tts-kan`, `local_files_only=True`).
+   - Uses lazy model loading + configurable LRU caching (`NEURAL_TTS_CACHE_SIZE=2`), `model.eval()`, `torch.inference_mode()`, and benchmark-selected CPU threads (`NEURAL_TTS_THREADS=6`).
+   - `offline_tts.py` manages worker readiness, bounded timeouts, crash recovery, stripped `FISH_*` subprocess env, and FFmpeg MP3 encoding.
+   - `eSpeak NG` (`EspeakDiagnosticEngine`) is retained **only** for explicit diagnostic selection (`mode="espeak"`); automatic fallback never uses `eSpeak NG`.
+6. **Standalone CLI fallback (preserved)**
    - `voice/language_detector.py`, `voice/whisper_stt.py`, `voice/indic_stt.py`, and `voice/voice_router.py` remain intact for standalone CLI testing.
 
 ### Key Operational Safeguards
@@ -47,18 +52,27 @@ Measured locally on CPU (`12` logical cores, `HF_HUB_OFFLINE=1`, `TRANSFORMERS_O
 | `kn_auto` | `kannada.m4a` (auto, confirmation) | 11.12s | 3.44s | 3.26s | ~3.4x |
 | `kn_explicit` | `kannada.m4a` (`kn`) | 45.10s | 1.84s | 1.98s | ~22.8x |
 
-- **Cold-start server warmup**: ~50s (loading Whisper Small ~8.5s and IndicConformer ~41.4s in parallel).
-- **Resident RAM**: ~421 MB RSS (`voice/.venv`, peak ~721 MB) + ~2,831 MB RSS (`voice/.venv-indic`, peak ~2,835 MB) = **~3.25 GB total RSS**.
+- **Cold-start server warmup**: ~55s (loading Whisper Small ~7.0s, IndicConformer STT ~43.5s, and Neural TTS runtime ~27.9s in parallel; MMS-TTS weights lazy-load on first request per language).
+- **Combined STT + Neural TTS RAM (`combined_voice_rss_mb`)**: **~3.97 GB** total RSS under full load (~422 MB service + ~2,825 MB Indic STT + ~725 MB Neural TTS with LRU `cache_size=2`).
+- **Offline Neural TTS (`facebook/mms-tts-{eng,tam,kan}` + FFmpeg MP3, Phase 1 vs Phase 2)**:
+
+| Language | Phase 1 Unoptimized (Long) | Phase 2 Lazy 1st Call | Phase 2 Warm Short Avg / Median | Phase 2 Warm Long Avg |
+| --- | --- | --- | --- | --- |
+| `en` | 13.34s – 15.62s | 7.48s | **1.64s** / **1.67s** (target < 5s) | **3.72s** |
+| `ta` | 8.39s – 23.28s | 4.18s | **1.70s** / **1.67s** (target < 5s) | **5.25s** |
+| `kn` | 26.56s – 39.26s | 5.08s | **2.18s** / **2.16s** (target < 10s) | **6.41s** |
 
 ---
 
-## Prerequisites
+## Prerequisites & Licensing
 
 - **Python 3.11**
 - **FFmpeg** installed and available on `PATH` (`ffmpeg -version`)
 - Locally cached HuggingFace models (`local_files_only=True` is enforced):
-  - `Systran/faster-whisper-small`
-  - `ai4bharat/indic-conformer-600m-multilingual`
+  - STT: `Systran/faster-whisper-small`, `ai4bharat/indic-conformer-600m-multilingual`
+  - Offline Neural TTS (**`CC-BY-NC-4.0` Non-Commercial License**): `facebook/mms-tts-eng`, `facebook/mms-tts-tam`, `facebook/mms-tts-kan` (~138.5 MiB Safetensors each, ~415.6 MiB total). **Commercial deployment requires replacing MMS-TTS with a commercially licensed model.**
+- *(Optional diagnostic only)* **eSpeak NG (v1.52.0+)** installed externally (`GPL-3.0-or-later`); not required for normal `auto` or `offline` operation and only used if `mode="espeak"` is explicitly requested:
+  - `winget install --id eSpeak-NG.eSpeak-NG --exact` (or official GitHub MSI v1.52.0 SHA256 `7f673c709ea5dd579d3b5ebb98688cc575328a6ab7438d2bc405b88cedaeafb9`).
 
 ---
 
@@ -123,8 +137,15 @@ Interactive OpenAPI docs are available locally at:
 | `FISH_TTS_MAX_TEXT_CHARS` | `1000` | Maximum characters allowed per `POST /synthesize` request. |
 | `FISH_TTS_TIMEOUT_S` | `15` | Per-attempt HTTP timeout (seconds) for Fish Audio requests. |
 | `FISH_TTS_TOTAL_TIMEOUT_S` | `25` | Bounded total timeout (seconds) across all retries for one `POST /synthesize` call. |
-| `FISH_TTS_MAX_RETRIES` | `2` | Maximum retries on pre-connect errors, `429`, or `503` (never retries post-connect timeouts). |
+| `FISH_TTS_MAX_RETRIES` | `2` | Maximum retries on pre-connect errors, `429`, or `503` in `online` mode (skipped when `mode=auto` has offline fallback). |
 | `FISH_TTS_MAX_CONCURRENCY` | `2` | Maximum simultaneous outbound Fish Audio TTS requests. |
+| `VOICE_TTS_MODE` | `auto` | Default TTS mode (`auto`, `online`, `offline`, or diagnostic `espeak`). |
+| `NEURAL_TTS_CACHE_SIZE` | `2` | Max MMS-TTS models kept in the LRU cache inside `neural_tts_worker.py` (`1`–`3`). |
+| `NEURAL_TTS_THREADS` | `min(6, max(4, cpu_count // 2))` | PyTorch CPU intra-op threads for MMS-TTS inference (`interop=1`). |
+| `OFFLINE_TTS_TIMEOUT_S` | `30` | Combined timeout (seconds) for offline MMS-TTS synthesis + FFmpeg MP3 encoding. |
+| `ESPEAK_NG_PATH` | *(auto-detected)* | Optional explicit path to `espeak-ng.exe` (diagnostic `mode="espeak"` only). |
+| `ESPEAK_VOICE_EN` / `TA` / `KN` | `en` / `ta` / `kn` | Diagnostic eSpeak NG voice names. |
+| `ESPEAK_SPEED` / `ESPEAK_PITCH` | *(default)* | Diagnostic eSpeak NG speed (`-s`) / pitch (`-p`). |
 
 ---
 
@@ -144,6 +165,7 @@ Checks **runtime dependencies**, **local model cache readiness**, and **live per
   "supported_languages": ["en", "ta", "kn"],
   "max_upload_mb": 15,
   "transcription_busy": false,
+  "combined_voice_rss_mb": 3971.2,
   "runtime_dependencies": {
     "whisper_venv": { "ready": true },
     "indic_venv": { "ready": true },
@@ -168,21 +190,21 @@ Checks **runtime dependencies**, **local model cache readiness**, and **live per
     "whisper_small": {
       "ready": true,
       "state": "ready",
-      "load_seconds": 8.508,
-      "pid": 5368,
-      "memory_mb": { "rss_mb": 420.9, "peak_rss_mb": 721.4 },
+      "load_seconds": 7.027,
+      "pid": 2564,
+      "memory_mb": { "rss_mb": 421.7, "peak_rss_mb": 722.9 },
       "error": null
     },
     "indic_conformer": {
       "ready": true,
       "state": "ready",
-      "load_seconds": 41.373,
-      "pid": 23516,
+      "load_seconds": 43.472,
+      "pid": 31844,
       "restarts": 0,
-      "memory_mb": { "rss_mb": 2830.6, "peak_rss_mb": 2835.3 },
+      "memory_mb": { "rss_mb": 2824.8, "peak_rss_mb": 2829.4 },
       "error": null
     },
-    "total_rss_mb": 3251.5
+    "total_rss_mb": 3246.5
   },
   "tts": {
     "configured": true,
@@ -192,12 +214,36 @@ Checks **runtime dependencies**, **local model cache readiness**, and **live per
     "output_format": "mp3",
     "max_text_chars": 1000,
     "offline_fallback_required": false,
-    "voice_ids_configured": { "en": false, "ta": false, "kn": false }
+    "voice_ids_configured": { "en": false, "ta": false, "kn": false },
+    "effective_mode": "auto",
+    "ready": true,
+    "offline": {
+      "available": true,
+      "engine": "mms-tts",
+      "state": "ready",
+      "models": {
+        "en": { "ready": true, "repo_id": "facebook/mms-tts-eng", "local_files_only": true, "missing_files": [] },
+        "ta": { "ready": true, "repo_id": "facebook/mms-tts-tam", "local_files_only": true, "missing_files": [] },
+        "kn": { "ready": true, "repo_id": "facebook/mms-tts-kan", "local_files_only": true, "missing_files": [] }
+      },
+      "ffmpeg_ready": true,
+      "loaded_languages": ["ta", "kn"],
+      "cache_size": 2,
+      "threads": 6,
+      "load_seconds": 27.85,
+      "pid": 3336,
+      "restarts": 0,
+      "memory_mb": { "rss_mb": 724.7, "peak_rss_mb": 947.4 },
+      "error": null,
+      "license": "CC-BY-NC-4.0",
+      "supported_languages": ["en", "ta", "kn"],
+      "diagnostic_espeak_available": true
+    }
   }
 }
 ```
 
-> Note: Overall HTTP `200`/`503` readiness reflects the **offline STT** runtime and models. If `FISH_API_KEY` is unset, `GET /health` still returns `200` for STT while reporting `"tts": {"configured": false, "offline_fallback_required": true, ...}`.
+> Note: Overall HTTP `200`/`503` readiness reflects the **offline STT** runtime and models (and waits during initial startup warmup for `neural_tts_worker`). `tts.offline.available` shows whether MMS-TTS + FFmpeg synthesis is ready; `tts.configured` shows whether `FISH_API_KEY` is set.
 
 ---
 
@@ -271,14 +317,15 @@ All errors return JSON with a `detail` message:
 
 ### `POST /synthesize`
 
-Synthesizes advisory text into **MP3 audio** (`audio/mpeg`) using Fish Audio's **`s3-pro-free`** model.
+Synthesizes advisory text into **MP3 audio** (`audio/mpeg`), using Fish Audio's **`s3-pro-free`** online and **Meta MMS-TTS (`facebook/mms-tts-{eng,tam,kan}`) + FFmpeg** offline.
 
 #### Request (`application/json`)
 
 ```json
 {
   "text": "Apply neem oil spray in the evening to control aphids.",
-  "language": "en"
+  "language": "en",
+  "mode": "auto"
 }
 ```
 
@@ -286,11 +333,20 @@ Synthesizes advisory text into **MP3 audio** (`audio/mpeg`) using Fish Audio's *
 | --- | --- | --- | --- |
 | `text` | String | Yes | Non-empty text to speak (`1` to `FISH_TTS_MAX_TEXT_CHARS`, default `1000` chars). |
 | `language` | String | Yes | Language code: `en`, `ta`, or `kn`. |
+| `mode` | String | No | `"auto"` (default: fast online attempt with automatic MMS-TTS offline fallback), `"online"` (Fish Audio only), `"offline"` (MMS-TTS only, zero external network requests), or diagnostic `"espeak"`. |
 
 #### Success Response (`200 OK`)
 
 - **Content-Type:** `audio/mpeg`
-- **Headers:** `Cache-Control: no-store`, `Pragma: no-cache`, `Content-Disposition: inline; filename="speech.mp3"`, `X-TTS-Provider: fish-audio`, `X-TTS-Model: s3-pro-free`
+- **Headers (CORS-exposed):**
+  - `Cache-Control: no-store`, `Pragma: no-cache`
+  - `Content-Disposition: inline; filename="speech.mp3"`
+  - `X-TTS-Engine`: `"fish-audio"`, `"mms-tts"`, or diagnostic `"espeak-ng"`
+  - `X-TTS-Provider`: `"fish-audio"`, `"mms-tts"`, or diagnostic `"espeak-ng"`
+  - `X-TTS-Model`: `"s3-pro-free"` (online) or `"facebook/mms-tts-{eng,tam,kan}"` (offline)
+  - `X-TTS-Mode`: `"online"`, `"offline"`, or `"diagnostic-offline"`
+  - `X-TTS-Fallback-Used`: `"true"` or `"false"`
+  - `X-TTS-Fallback-Reason`: Fish Audio failure reason (present when `X-TTS-Fallback-Used: true`)
 - **Body:** Binary MP3 audio bytes.
 
 #### Error Distinction: Client Validation vs. Offline Fallback Required
@@ -359,6 +415,35 @@ curl.exe -X POST http://127.0.0.1:8001/synthesize -H "Content-Type: application/
 curl.exe -X POST http://127.0.0.1:8001/synthesize -H "Content-Type: application/json; charset=utf-8" --data-binary "@req_kn.json" --output test_kn.mp3
 ```
 
+### Manual Offline Pronunciation Testing (`MMS-TTS`, `en`, `ta`, `kn`)
+
+To test offline neural TTS explicitly (without making any external network requests):
+
+```powershell
+# Start server without FISH_API_KEY (or pass "mode":"offline" in JSON)
+voice\.venv\Scripts\python.exe -m uvicorn voice.app:app --host 127.0.0.1 --port 8001 --workers 1
+```
+
+In a second terminal, generate and listen to all three languages:
+
+```powershell
+# English (explicit offline MMS-TTS)
+curl.exe -D headers_en.txt -X POST http://127.0.0.1:8001/synthesize `
+  -H "Content-Type: application/json" `
+  -d '{"text":"Apply neem oil spray in the evening to protect your tomato crop.","language":"en","mode":"offline"}' `
+  --output offline_en.mp3
+
+# Tamil (explicit offline MMS-TTS, UTF-8 file)
+'{"text":"மாலை நேரத்தில் வேப்ப எண்ணெய் தெளிக்கவும்.","language":"ta","mode":"offline"}' | Set-Content -Encoding utf8 off_ta.json
+curl.exe -D headers_ta.txt -X POST http://127.0.0.1:8001/synthesize -H "Content-Type: application/json; charset=utf-8" --data-binary "@off_ta.json" --output offline_ta.mp3
+
+# Kannada (explicit offline MMS-TTS, UTF-8 file)
+'{"text":"ಸಂಜೆ ವೇಳೆಯಲ್ಲಿ ಬೇವಿನ ಎಣ್ಣೆ ಸಿಂಪಡಿಸಿ.","language":"kn","mode":"offline"}' | Set-Content -Encoding utf8 off_kn.json
+curl.exe -D headers_kn.txt -X POST http://127.0.0.1:8001/synthesize -H "Content-Type: application/json; charset=utf-8" --data-binary "@off_kn.json" --output offline_kn.mp3
+```
+
+Verify `headers_en.txt` / `headers_ta.txt` / `headers_kn.txt` contain `X-TTS-Engine: mms-tts`, `X-TTS-Mode: offline`, `X-TTS-Model: facebook/mms-tts-...`, and `Cache-Control: no-store`, and open `offline_en.mp3`, `offline_ta.mp3`, and `offline_kn.mp3` in your media player. (Diagnostic `eSpeak NG` is only invoked if `"mode":"espeak"` is passed explicitly.)
+
 ### `curl`
 
 ```bash
@@ -396,5 +481,5 @@ const data = await response.json();
 ## Current Scope Notes
 
 - Offline speech recognition (`GET /health`, `POST /transcribe`) runs locally on CPU.
-- Online Text-to-Speech (`POST /synthesize`) uses Fish Audio `s3-pro-free` and returns structured `fallback_required: true` errors when offline/unavailable.
-- Local/offline TTS fallback implementation and offline mobile execution are not implemented in this module.
+- Online Text-to-Speech (`POST /synthesize`) uses Fish Audio `s3-pro-free` and automatically falls back to local **Meta MMS-TTS (`CC-BY-NC-4.0`) + FFmpeg** when unavailable (or when `mode="offline"` is requested).
+- Offline mobile execution is not implemented or claimed based on desktop/laptop tests.

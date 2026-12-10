@@ -208,9 +208,17 @@ def _close_handle(handle: Optional[int]) -> None:
 class IndicWorkerProcess:
     """Manages one persistent voice/.venv-indic subprocess over JSON stdin/stdout."""
 
-    def __init__(self, python_exe: Path, script_path: Path) -> None:
+    def __init__(
+        self,
+        python_exe: Path,
+        script_path: Path,
+        worker_name: str = "indic-worker",
+        strip_fish_env: bool = False,
+    ) -> None:
         self.python_exe = python_exe
         self.script_path = script_path
+        self.worker_name = worker_name
+        self.strip_fish_env = strip_fish_env
         self._proc: Optional[subprocess.Popen[str]] = None
         self._worker_pid: Optional[int] = None
         self._job_handle: Optional[int] = None
@@ -224,6 +232,10 @@ class IndicWorkerProcess:
         self._stderr_thread: Optional[threading.Thread] = None
         self.load_seconds: Optional[float] = None
         self.last_error: Optional[str] = None
+
+    @property
+    def startup_info(self) -> dict[str, Any]:
+        return dict(self._startup_payload or {})
 
     @property
     def pid(self) -> Optional[int]:
@@ -253,6 +265,11 @@ class IndicWorkerProcess:
         self.last_error = None
 
         env = os.environ.copy()
+        if self.strip_fish_env:
+            for key in list(env.keys()):
+                upper = key.upper()
+                if upper == "FISH_API_KEY" or upper.startswith("FISH_"):
+                    env.pop(key, None)
         env["PYTHONUNBUFFERED"] = "1"
         env["PYTHONIOENCODING"] = "utf-8"
 
@@ -273,12 +290,12 @@ class IndicWorkerProcess:
 
         self._stdout_thread = threading.Thread(
             target=self._read_stdout_loop,
-            name="indic-worker-stdout",
+            name=f"{self.worker_name}-stdout",
             daemon=True,
         )
         self._stderr_thread = threading.Thread(
             target=self._drain_stderr_loop,
-            name="indic-worker-stderr",
+            name=f"{self.worker_name}-stderr",
             daemon=True,
         )
         self._stdout_thread.start()
