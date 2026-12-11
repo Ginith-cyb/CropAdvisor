@@ -4,158 +4,332 @@ Multilingual speech-to-text (STT) and hybrid online/offline text-to-speech (TTS)
 
 ---
 
-## Architecture
+## Table of Contents
 
-The Voice AI module keeps **two isolated Python 3.11 virtual environments** inside `voice/` so Whisper and IndicConformer dependencies never conflict, while keeping both models loaded in memory between requests:
+1. [Architecture Overview](#architecture-overview)
+2. [Mandatory vs. Optional Dependencies](#mandatory-vs-optional-dependencies)
+3. [Hardware Requirements & Measured Performance](#hardware-requirements--measured-performance)
+4. [First-Time Teammate Setup (Windows PowerShell)](#first-time-teammate-setup-windows-powershell)
+5. [Running & Stopping the Voice API Server](#running--stopping-the-voice-api-server)
+6. [Configuration & Environment Variables](#configuration--environment-variables)
+7. [API Integration Reference](#api-integration-reference)
+8. [Frontend JavaScript Integration Examples](#frontend-javascript-integration-examples)
+9. [Agricultural AI Backend Integration Flow](#agricultural-ai-backend-integration-flow)
+10. [Remote, LAN & Offline Deployment Boundaries](#remote-lan--offline-deployment-boundaries)
+11. [Windows Troubleshooting Guide](#windows-troubleshooting-guide)
+12. [Licensing & Attribution](#licensing--attribution)
+13. [Git Hygiene Verification](#git-hygiene-verification)
+14. [Final Teammate Setup & Verification Checklist](#final-teammate-setup--verification-checklist)
 
-1. **`voice/.venv`** (API server + persistent Whisper Small)
-   - Runs `voice/app.py` (FastAPI + basic `uvicorn` + `python-multipart`) on `127.0.0.1:8001` (`--workers 1`).
-   - `voice/whisper_engine.py` keeps **one** `WhisperModel("small", device="cpu", compute_type="int8", local_files_only=True)` instance resident in memory (~421 MB RSS) and pre-warms its CTranslate2 kernels on startup.
-   - In automatic language detection mode (`language` omitted), `detect_and_maybe_transcribe` runs `model.transcribe(...)` **once** and reuses its decoded `segments` directly when English is detected with sufficient confidence—avoiding double Whisper loading and double encoder passes.
-2. **`voice/.venv-indic`** (persistent AI4Bharat IndicConformer worker)
-   - `voice/indic_worker.py` runs as a long-lived child process under `voice/.venv-indic/Scripts/python.exe` (~2.83 GB RSS), keeping `ai4bharat/indic-conformer-600m-multilingual` (`local_files_only=True`) warm in memory.
-   - Communicates via newline-delimited UTF-8 JSON with unique request IDs (`id`) over `stdin`/`stdout`, redirecting third-party prints/C++ stdout to `stderr` and continuously draining `stderr` to prevent deadlocks.
-   - Keeps `regex==2025.11.3` pinned to avoid Windows Application Control issues.
-3. **`voice/worker_manager.py`**
-   - Coordinates background warmup, FFmpeg 16 kHz mono WAV conversion (skipping FFmpeg when an uploaded `.wav` is already 16 kHz mono 16-bit PCM), startup/inference timeouts, automatic crash recovery/respawn, Windows Job Object process-tree cleanup (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`), and graceful shutdown.
+---
+
+## Architecture Overview
+
+The Voice AI module keeps **two isolated Python 3.11 virtual environments** inside `voice/` so Whisper and Indic/PyTorch dependencies never conflict, while keeping persistent workers loaded in memory between requests:
+
+1. **`voice/.venv`** (FastAPI server + persistent Whisper Small)
+   - Runs [app.py](file:///c:/Users/GINITH%20A/OneDrive/Desktop/CropAdvisor/voice/app.py) (`FastAPI` + minimal `uvicorn` + `python-multipart` + `httpx`) on `127.0.0.1:8001` (`--workers 1`).
+   - [whisper_engine.py](file:///c:/Users/GINITH%20A/OneDrive/Desktop/CropAdvisor/voice/whisper_engine.py) keeps one `WhisperModel("small", device="cpu", compute_type="int8", local_files_only=True)` instance resident in memory.
+   - When `language` is omitted in `POST /transcribe`, `detect_and_maybe_transcribe` runs `model.transcribe(...)` **once** and reuses its decoded segments directly when English is detected with sufficient confidence.
+2. **`voice/.venv-indic`** (persistent IndicConformer STT & Meta MMS-TTS workers)
+   - [indic_worker.py](file:///c:/Users/GINITH%20A/OneDrive/Desktop/CropAdvisor/voice/indic_worker.py) keeps `ai4bharat/indic-conformer-600m-multilingual` (`local_files_only=True`) resident in memory for Tamil (`ta`) and Kannada (`kn`) speech recognition.
+   - [neural_tts_worker.py](file:///c:/Users/GINITH%20A/OneDrive/Desktop/CropAdvisor/voice/neural_tts_worker.py) runs **Meta MMS-TTS** (`facebook/mms-tts-eng`, `facebook/mms-tts-tam`, `facebook/mms-tts-kan`, `local_files_only=True`) with lazy loading, configurable LRU caching (`NEURAL_TTS_CACHE_SIZE=2`), `model.eval()`, and `torch.inference_mode()`.
+   - Communicates via newline-delimited UTF-8 JSON with unique request IDs (`id`) over `stdin`/`stdout`, redirecting third-party/native `stdout` (`fd 1`) to `stderr` (`fd 2`) and continuously draining `stderr` to prevent deadlocks.
+   - Pins `regex==2025.11.3` to avoid Windows Application Control blocks.
+3. **`voice/worker_manager.py` & `voice/offline_tts.py`**
+   - [worker_manager.py](file:///c:/Users/GINITH%20A/OneDrive/Desktop/CropAdvisor/voice/worker_manager.py) coordinates startup warmup, FFmpeg 16 kHz mono WAV conversion (skipping FFmpeg when an uploaded `.wav` is already 16 kHz mono 16-bit PCM), startup/inference timeouts, crash recovery, deferred Windows temp-dir cleanup, and Win32 Job Object (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) process-tree cleanup.
+   - [offline_tts.py](file:///c:/Users/GINITH%20A/OneDrive/Desktop/CropAdvisor/voice/offline_tts.py) manages `NeuralTTSEngine` (`mms-tts`), strips `FISH_*` environment variables from subprocesses, encodes WAV to MP3 via FFmpeg, and retains `EspeakDiagnosticEngine` (`eSpeak NG`) strictly for explicit diagnostic selection (`mode="espeak"`).
 4. **`voice/tts_client.py`** (Online Fish Audio TTS client)
-   - Integrates `https://api.fish.audio/v1/tts` locked exclusively to the free-tier **`s3-pro-free`** model (never switches to paid models).
-   - Reads `FISH_API_KEY` from server-side environment variables only (never hardcoded, logged, or passed to subprocesses), validates MP3 audio payloads, enforces bounded total timeout + `Retry-After` handling without retrying ambiguous post-connect timeouts, limits concurrent TTS calls, and uses a single fast online attempt in `auto` mode when offline fallback is available.
-5. **`voice/neural_tts_worker.py` & `voice/offline_tts.py`** (Offline Meta MMS-TTS + FFmpeg MP3 engine)
-   - `neural_tts_worker.py` runs inside `voice/.venv-indic` (`torch==2.15.0+cpu`, `transformers==5.27.0`, `regex==2025.11.3`) using locally cached Safetensors models (`facebook/mms-tts-eng`, `facebook/mms-tts-tam`, `facebook/mms-tts-kan`, `local_files_only=True`).
-   - Uses lazy model loading + configurable LRU caching (`NEURAL_TTS_CACHE_SIZE=2`), `model.eval()`, `torch.inference_mode()`, and benchmark-selected CPU threads (`NEURAL_TTS_THREADS=6`).
-   - `offline_tts.py` manages worker readiness, bounded timeouts, crash recovery, stripped `FISH_*` subprocess env, and FFmpeg MP3 encoding.
-   - `eSpeak NG` (`EspeakDiagnosticEngine`) is retained **only** for explicit diagnostic selection (`mode="espeak"`); automatic fallback never uses `eSpeak NG`.
-6. **Standalone CLI fallback (preserved)**
-   - `voice/language_detector.py`, `voice/whisper_stt.py`, `voice/indic_stt.py`, and `voice/voice_router.py` remain intact for standalone CLI testing.
-
-### Key Operational Safeguards
-
-- **Single Uvicorn worker & single-request concurrency**: Run with `--workers 1` so models are not duplicated across processes; `POST /transcribe` enforces `asyncio.Semaphore(1)` plus an inference lock so at most one transcription runs at a time.
-- **Safe timeout handling**: Timed-out `indic_worker.py` processes are terminated and reaped before releasing the lock and respawning; timed-out Whisper threads keep the concurrency guard active until the in-process thread completes, deferring temp-file cleanup until file handles are released.
-- **Upload limit & cleanup**: Enforces a 15 MB upload limit (`VOICE_MAX_UPLOAD_MB=15`) while streaming chunks and removes temporary upload directories on both success and failure.
-- **Explicit CORS origins**: Configured via `VOICE_CORS_ORIGINS` (defaults to local frontend dev origins; wildcard `*` is ignored).
-- **UTF-8 multilingual JSON**: Responses use `application/json; charset=utf-8` with `ensure_ascii=False` so Tamil and Kannada scripts return as native Unicode text.
+   - Integrates `https://api.fish.audio/v1/tts` locked exclusively to **`s3-pro-free`** (never switches to paid models).
+   - Reads `FISH_API_KEY` solely from server-side environment variables, enforces bounded timeouts, honors `Retry-After` without retrying ambiguous post-connect timeouts, limits concurrent outbound calls, and performs a single fast online attempt in `mode="auto"` when offline MMS-TTS is available.
+5. **Standalone CLI fallback (preserved)**
+   - [language_detector.py](file:///c:/Users/GINITH%20A/OneDrive/Desktop/CropAdvisor/voice/language_detector.py), [whisper_stt.py](file:///c:/Users/GINITH%20A/OneDrive/Desktop/CropAdvisor/voice/whisper_stt.py), [indic_stt.py](file:///c:/Users/GINITH%20A/OneDrive/Desktop/CropAdvisor/voice/indic_stt.py), and [voice_router.py](file:///c:/Users/GINITH%20A/OneDrive/Desktop/CropAdvisor/voice/voice_router.py) remain intact for standalone CLI testing.
 
 ---
 
-## Measured Performance (CPU, Offline Mode)
+## Mandatory vs. Optional Dependencies
 
-Measured locally on CPU (`12` logical cores, `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`) using the sample recordings in `voice/`:
+### Mandatory (Required to Run the Voice Service)
 
-| Case | File / Mode | Baseline (Cold per Request) | Optimized Warm Avg (3 runs) | Optimized Warm Median | Speedup (Median) |
+| Component | Purpose | Location / Scope |
+| --- | --- | --- |
+| **Windows 10/11 (64-bit x64)** | Target host OS (Win32 Job Objects & `.venv\Scripts\python.exe`) | Host OS |
+| **Python 3.11 (64-bit)** | Required runtime for both virtual environments | Host OS (`py -3.11`) |
+| **Microsoft VC++ Redistributable (`2015–2022 x64`)** | Native C++ runtime required by PyTorch, ONNX Runtime, and CTranslate2 | Host OS (usually preinstalled) |
+| **FFmpeg (with `libmp3lame`)** | Converts uploaded audio to 16 kHz mono WAV and encodes TTS WAV to MP3 | Host OS (`PATH`) |
+| **`voice/.venv`** | FastAPI, minimal Uvicorn, `python-multipart`, `httpx`, `faster-whisper` | `voice/requirements.txt` |
+| **`voice/.venv-indic`** | PyTorch CPU (`2.15.0+cpu`), Transformers (`5.27.0`), SoundFile, `regex==2025.11.3` | `voice/requirements-indic.txt` |
+| **Whisper Small cache** | English STT and automatic language detection (`Systran/faster-whisper-small`) | Local Hugging Face cache |
+| **IndicConformer cache** | Tamil & Kannada STT (`ai4bharat/indic-conformer-600m-multilingual`) | Local Hugging Face cache |
+| **Meta MMS-TTS caches** | Offline neural TTS (`facebook/mms-tts-eng`, `mms-tts-tam`, `mms-tts-kan`) | Local Hugging Face cache |
+
+### Optional (Not Required for Default Operation)
+
+| Component | Purpose | Notes |
+| --- | --- | --- |
+| **Fish Audio API key (`FISH_API_KEY`)** | Higher-quality online TTS via `s3-pro-free` | If omitted, `auto` mode switches to offline MMS-TTS automatically |
+| **Fish Audio Voice IDs (`FISH_VOICE_ID_*`)** | Custom speaker `reference_id` per language | Uses Fish Audio default speaker when unset |
+| **eSpeak NG (`1.52.0+`)** | Diagnostic-only fallback test (`mode="espeak"`) | **Not required** for `auto`, `online`, or `offline` modes; never used in automatic fallback |
+
+---
+
+## Hardware Requirements & Measured Performance
+
+### Estimated Hardware & Disk Requirements (For Teammates)
+
+> **Note:** Hardware requirements below are practical estimates for running the full local stack (Whisper + IndicConformer + MMS-TTS + OS + frontend/backend) comfortably without heavy swap thrashing.
+
+- **CPU:** Multi-core 64-bit x86_64 processor (6+ physical cores recommended; GPU is **not** required).
+- **RAM:** **8 GB minimum** (tight when running browser + IDE + voice workers); **16 GB recommended** (~4 GB used by Voice AI workers alone).
+- **Disk Space:** **10–12 GB free space recommended** (minimum ~8 GB) to cover:
+  - Cached AI models (**~3.5 GB** total):
+    - `Systran/faster-whisper-small`: **~486.2 MB**
+    - `ai4bharat/indic-conformer-600m-multilingual`: **~2.6 GB**
+    - `facebook/mms-tts-eng`, `facebook/mms-tts-tam`, `facebook/mms-tts-kan` (Safetensors + config/tokenizer only): **~415.6 MiB** (~138.5 MiB each)
+  - Two virtual environments (`voice/.venv` + `voice/.venv-indic` with PyTorch CPU, ONNX Runtime, Transformers, CTranslate2): **~2.5–3.5 GB**
+  - FFmpeg binary + temporary Hugging Face download buffers & audio conversion scratch files: **~2–4 GB** headroom.
+
+### Measured Performance (Observed Locally on CPU, Offline Mode)
+
+Measured on a 12-logical-CPU Windows x64 machine with `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1`:
+
+- **Cold-Start Server Warmup:** **55.23s** (Whisper Small ~7.0s, IndicConformer STT ~43.5s, and Neural TTS worker runtime ~27.9s loading in parallel; MMS-TTS weights lazy-load on first synthesis request per language).
+
+#### Speech-to-Text (`POST /transcribe`)
+
+| Case | Sample File / Mode | Baseline (Cold/Req) | Optimized Warm Avg (3 runs) | Optimized Warm Median | Speedup (Median) |
 | --- | --- | --- | --- | --- | --- |
-| `en_auto` | `english.m4a` (auto) | 20.95s | 9.08s | 6.44s | ~3.3x |
-| `en_explicit` | `english.m4a` (`en`) | 10.33s | 3.55s | 3.62s | ~2.9x |
-| `ta_auto` | `tamil.m4a` (auto) | 56.35s | 5.03s | 5.06s | ~11.1x |
-| `ta_explicit` | `tamil.m4a` (`ta`) | 44.90s | 1.38s | 1.42s | ~31.6x |
-| `kn_auto` | `kannada.m4a` (auto, confirmation) | 11.12s | 3.44s | 3.26s | ~3.4x |
-| `kn_explicit` | `kannada.m4a` (`kn`) | 45.10s | 1.84s | 1.98s | ~22.8x |
+| `en_auto` | `english.m4a` (auto) | 20.95s | **9.08s** | **6.44s** | ~3.3x |
+| `en_explicit` | `english.m4a` (`en`) | 10.33s | **3.55s** | **3.62s** | ~2.9x |
+| `ta_auto` | `tamil.m4a` (auto) | 56.35s | **5.03s** | **5.06s** | ~11.1x |
+| `ta_explicit` | `tamil.m4a` (`ta`) | 44.90s | **1.38s** | **1.42s** | ~31.6x |
+| `kn_auto` | `kannada.m4a` (auto, confirmation) | 11.12s | **3.44s** | **3.26s** | ~3.4x |
+| `kn_explicit` | `kannada.m4a` (`kn`) | 45.10s | **1.84s** | **1.98s** | ~22.8x |
 
-- **Cold-start server warmup**: ~55s (loading Whisper Small ~7.0s, IndicConformer STT ~43.5s, and Neural TTS runtime ~27.9s in parallel; MMS-TTS weights lazy-load on first request per language).
-- **Combined STT + Neural TTS RAM (`combined_voice_rss_mb`)**: **~3.97 GB** total RSS under full load (~422 MB service + ~2,825 MB Indic STT + ~725 MB Neural TTS with LRU `cache_size=2`).
-- **Offline Neural TTS (`facebook/mms-tts-{eng,tam,kan}` + FFmpeg MP3, Phase 1 vs Phase 2)**:
+#### Offline Neural Text-to-Speech (`POST /synthesize`, `mode="offline"`, `NEURAL_TTS_THREADS=6`)
 
-| Language | Phase 1 Unoptimized (Long) | Phase 2 Lazy 1st Call | Phase 2 Warm Short Avg / Median | Phase 2 Warm Long Avg |
+| Language | Phase 1 Unoptimized (Long) | Phase 2 Lazy 1st Call | Phase 2 Warm Short Avg / Median (3 runs) | Phase 2 Warm Long Avg (2 runs) |
 | --- | --- | --- | --- | --- |
-| `en` | 13.34s – 15.62s | 7.48s | **1.64s** / **1.67s** (target < 5s) | **3.72s** |
-| `ta` | 8.39s – 23.28s | 4.18s | **1.70s** / **1.67s** (target < 5s) | **5.25s** |
-| `kn` | 26.56s – 39.26s | 5.08s | **2.18s** / **2.16s** (target < 10s) | **6.41s** |
+| `en` | 13.34s – 15.62s | 7.48s | **1.64s** / **1.67s** (`3.33s` audio) | **3.72s** (`8.05s` audio) |
+| `ta` | 8.39s – 23.28s | 4.18s | **1.70s** / **1.67s** (`3.17s` audio) | **5.25s** (`11.20s` audio) |
+| `kn` | 26.56s – 39.26s | 5.08s | **2.18s** / **2.16s** (`4.19s` audio) | **6.41s** (`14.48s` audio) |
+
+- **Automatic Online-to-Offline Fallback (`mode="auto"`, network disabled):** `ta` completed in **2.99s** (`X-TTS-Engine: mms-tts`, `X-TTS-Fallback-Reason: network_unavailable`).
+- **Measured Combined RAM (`combined_voice_rss_mb`):** **3,971.2 MB (~3.88 GB)** under full STT + TTS (`cache_size=2`) load:
+  - FastAPI + Whisper Small (`voice/.venv`): **421.7 MB** RSS (**722.9 MB** peak)
+  - IndicConformer STT (`voice/.venv-indic`): **2,824.8 MB** RSS (**2,829.4 MB** peak)
+  - Neural MMS-TTS (`voice/.venv-indic`): **724.7 MB** RSS (**947.4 MB** peak)
 
 ---
 
-## Prerequisites & Licensing
+## First-Time Teammate Setup (Windows PowerShell)
 
-- **Python 3.11**
-- **FFmpeg** installed and available on `PATH` (`ffmpeg -version`)
-- Locally cached HuggingFace models (`local_files_only=True` is enforced):
-  - STT: `Systran/faster-whisper-small`, `ai4bharat/indic-conformer-600m-multilingual`
-  - Offline Neural TTS (**`CC-BY-NC-4.0` Non-Commercial License**): `facebook/mms-tts-eng`, `facebook/mms-tts-tam`, `facebook/mms-tts-kan` (~138.5 MiB Safetensors each, ~415.6 MiB total). **Commercial deployment requires replacing MMS-TTS with a commercially licensed model.**
-- *(Optional diagnostic only)* **eSpeak NG (v1.52.0+)** installed externally (`GPL-3.0-or-later`); not required for normal `auto` or `offline` operation and only used if `mode="espeak"` is explicitly requested:
-  - `winget install --id eSpeak-NG.eSpeak-NG --exact` (or official GitHub MSI v1.52.0 SHA256 `7f673c709ea5dd579d3b5ebb98688cc575328a6ab7438d2bc405b88cedaeafb9`).
+Run all commands below from the repository root (`CropAdvisor\`) in a standard Windows PowerShell terminal. Do **not** disable Windows security features; invoke `.venv\Scripts\python.exe` directly so PowerShell script ExecutionPolicy does not block activation.
 
----
-
-## Environment Setup
-
-From the repository root (`CropAdvisor/`):
-
-### 1. Whisper + FastAPI environment (`voice/.venv`)
+### Step 1: Clone & Verify Python 3.11
 
 ```powershell
+git clone <your-repo-url> CropAdvisor
+cd CropAdvisor
+git checkout voice-ai
+
+py -3.11 --version
+# Expected: Python 3.11.x
+```
+
+If Python 3.11 is not installed, install it from the official Python 3.11 Windows x64 installer (`python.org`) or via Winget (`winget install --id Python.Python.3.11 --exact`).
+
+### Step 2: Install FFmpeg (Mandatory)
+
+```powershell
+# Option A: Install via Winget
+winget install --id Gyan.FFmpeg --exact --accept-source-agreements --accept-package-agreements
+```
+
+Close and reopen PowerShell so `PATH` refreshes, then verify FFmpeg and MP3 encoding support:
+
+```powershell
+ffmpeg -version | Select-Object -First 2
+ffmpeg -encoders | Select-String "libmp3lame"
+```
+
+*(Option B: Download the official `ffmpeg-release-essentials.zip` from [gyan.dev/ffmpeg/builds](https://www.gyan.dev/ffmpeg/builds/), extract it, add its `bin` folder to your User `PATH`, and reopen PowerShell.)*
+
+### Step 3: Create Both Virtual Environments & Install Dependencies
+
+```powershell
+# 1. Whisper + FastAPI environment (voice/.venv)
 py -3.11 -m venv voice\.venv
+voice\.venv\Scripts\python.exe -m pip install --upgrade pip
 voice\.venv\Scripts\python.exe -m pip install -r voice\requirements.txt
 voice\.venv\Scripts\python.exe -m pip check
-```
 
-### 2. IndicConformer environment (`voice/.venv-indic`)
-
-```powershell
+# 2. IndicConformer + MMS-TTS environment (voice/.venv-indic)
+# Uses CPU-only PyTorch wheels (--extra-index-url in voice/requirements-indic.txt) and pins regex==2025.11.3
 py -3.11 -m venv voice\.venv-indic
+voice\.venv-indic\Scripts\python.exe -m pip install --upgrade pip
 voice\.venv-indic\Scripts\python.exe -m pip install -r voice\requirements-indic.txt
 voice\.venv-indic\Scripts\python.exe -m pip check
+voice\.venv-indic\Scripts\python.exe -c "import regex; print('regex:', regex.__version__)"
 ```
 
-> **Important:** Keep `voice/.venv` and `voice/.venv-indic` separate, and keep `regex==2025.11.3` pinned in `voice/.venv-indic`.
+> **Important:** Keep `voice/.venv` and `voice/.venv-indic` completely separate, and preserve `regex==2025.11.3` in `voice/.venv-indic`.
+
+### Step 4: Download & Pre-Cache Required AI Models
+
+Because all runtime modules enforce `local_files_only=True`, first-time teammates must populate their local Hugging Face cache (`%USERPROFILE%\.cache\huggingface\hub\`) once while online.
+
+#### 4a. Whisper Small (`Systran/faster-whisper-small`, ~486 MB)
+
+```powershell
+voice\.venv\Scripts\python.exe -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8'); print('Whisper Small cached')"
+```
+
+#### 4b. AI4Bharat IndicConformer (`ai4bharat/indic-conformer-600m-multilingual`, ~2.6 GB)
+
+If `ai4bharat/indic-conformer-600m-multilingual` requires gated access on your Hugging Face account:
+1. Open [huggingface.co/ai4bharat/indic-conformer-600m-multilingual](https://huggingface.co/ai4bharat/indic-conformer-600m-multilingual), sign in, and accept the model license terms if prompted.
+2. Create a **Read-only** Hugging Face access token in your HF account settings (`https://huggingface.co/settings/tokens`).
+3. Set the token only in your current PowerShell session (never commit it to Git):
+
+```powershell
+# Only needed if Hugging Face requests authentication for gated models:
+$env:HF_TOKEN = "<your-read-only-huggingface-token>"
+# Or store via CLI: voice\.venv-indic\Scripts\hf.exe auth login
+
+voice\.venv-indic\Scripts\python.exe -c "from transformers import AutoModel; AutoModel.from_pretrained('ai4bharat/indic-conformer-600m-multilingual', trust_remote_code=True); print('IndicConformer cached')"
+
+# Clear token from current shell once download finishes:
+Remove-Item Env:HF_TOKEN -ErrorAction SilentlyContinue
+```
+
+#### 4c. Meta MMS-TTS Safetensors (`en`, `ta`, `kn`, ~415.6 MiB total)
+
+Download **only** Safetensors weights and tokenizer/config files (skipping duplicate `pytorch_model.bin` weights):
+
+```powershell
+voice\.venv-indic\Scripts\python.exe -c "from huggingface_hub import snapshot_download; [print(r, snapshot_download(r, allow_patterns=['*.safetensors','*.json','*.txt'], ignore_patterns=['*.bin','*.h5','*.msgpack','*.ot'])) for r in ('facebook/mms-tts-eng','facebook/mms-tts-tam','facebook/mms-tts-kan')]"
+```
+
+Verify all 3 MMS-TTS models work offline (`HF_HUB_OFFLINE=1`):
+
+```powershell
+$env:HF_HUB_OFFLINE = "1"
+$env:TRANSFORMERS_OFFLINE = "1"
+voice\.venv-indic\Scripts\python.exe -c "from transformers import AutoTokenizer, VitsModel; [VitsModel.from_pretrained(m, local_files_only=True) and AutoTokenizer.from_pretrained(m, local_files_only=True) for m in ('facebook/mms-tts-eng','facebook/mms-tts-tam','facebook/mms-tts-kan')]; print('Offline MMS-TTS cache OK')"
+Remove-Item Env:HF_HUB_OFFLINE, Env:TRANSFORMERS_OFFLINE -ErrorAction SilentlyContinue
+```
+
+### Step 5: Configure Fish Audio API Key (Optional for Online TTS)
+
+`voice/app.py` reads `FISH_API_KEY` directly from the process environment (it does **not** auto-load `.env` files). Set your key only in the terminal session running the server—never hardcode, log, or commit it:
+
+```powershell
+$env:FISH_API_KEY = "<your-fish-audio-api-key>"
+
+# Optional per-language speaker reference IDs:
+# $env:FISH_VOICE_ID_EN = "<english-reference-id>"
+# $env:FISH_VOICE_ID_TA = "<tamil-reference-id>"
+# $env:FISH_VOICE_ID_KN = "<kannada-reference-id>"
+```
+
+If `FISH_API_KEY` is omitted, `POST /synthesize` in default `auto` mode automatically falls back to offline MMS-TTS (`s3-pro-free` is never switched to a paid model).
+
+### Step 6: Optional Diagnostic eSpeak NG (Skip Unless Testing `mode="espeak"`)
+
+```powershell
+# Only install if you explicitly need diagnostic mode="espeak":
+winget install --id eSpeak-NG.eSpeak-NG --exact --accept-source-agreements --accept-package-agreements
+```
 
 ---
 
-## Running the Service
+## Running & Stopping the Voice API Server
 
-Always launch with a **single Uvicorn worker (`--workers 1`)** from the repository root:
+### Start the Server
+
+Always launch with a **single Uvicorn worker (`--workers 1`)** so AI models are never loaded multiple times in memory.
+
+From the repository root (`CropAdvisor\`):
 
 ```powershell
 voice\.venv\Scripts\python.exe -m uvicorn voice.app:app --host 127.0.0.1 --port 8001 --workers 1
 ```
 
-Or from inside `voice/`:
+Or from inside `voice\`:
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8001 --workers 1
 ```
 
-Interactive OpenAPI docs are available locally at:
+### Stop the Server Cleanly
+
+Press **`Ctrl+C`** in the terminal running Uvicorn. FastAPI's `lifespan` handler sends `{"cmd": "shutdown"}` to both persistent `.venv-indic` child workers (`indic_worker.py` and `neural_tts_worker.py`) and waits for clean exit. A Win32 Job Object (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) also ensures child workers terminate if the parent exits unexpectedly.
+
+### Verify Readiness
+
+Once Uvicorn prints `Uvicorn running on http://127.0.0.1:8001`, wait ~50–60 seconds for background worker warmup (`GET /health` returns `503 warming_up` until ready, then `200 ok`):
+
+```powershell
+Invoke-RestMethod -Uri "http://127.0.0.1:8001/health" | ConvertTo-Json -Depth 6
+```
+
+Interactive OpenAPI docs:
 - Swagger UI: `http://127.0.0.1:8001/docs`
 - OpenAPI JSON: `http://127.0.0.1:8001/openapi.json`
 
-### Environment Variables
+---
+
+## Configuration & Environment Variables
 
 | Variable | Default | Description |
 | --- | --- | --- |
 | `VOICE_HOST` | `127.0.0.1` | Bind host when running `python voice/app.py`. |
 | `VOICE_PORT` | `8001` | Bind port when running `python voice/app.py`. |
-| `VOICE_MAX_UPLOAD_MB` | `15` | Maximum uploaded audio file size in MiB. |
+| `VOICE_MAX_UPLOAD_MB` | `15` | Maximum uploaded audio file size (`POST /transcribe`) in MiB. |
 | `VOICE_CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173` | Comma-separated explicit frontend origins allowed for CORS (`*` is ignored). |
-| `VOICE_WHISPER_THREADS` | `min(6, max(4, cpu_count // 2))` | CPU threads allocated to Whisper Small (`ctranslate2`). |
-| `VOICE_WORKER_STARTUP_TIMEOUT_S` | `120` | Maximum seconds to wait for worker initialization/recovery. |
-| `VOICE_INFERENCE_TIMEOUT_S` | `60` | Maximum seconds allowed per FFmpeg conversion or inference request. |
-| `FISH_API_KEY` | *(unset)* | Required server-side Bearer key for Fish Audio `s3-pro-free` TTS (never expose or commit). |
-| `FISH_VOICE_ID_EN` | *(unset)* | Optional Fish Audio voice `reference_id` for English (`en`). |
-| `FISH_VOICE_ID_TA` | *(unset)* | Optional Fish Audio voice `reference_id` for Tamil (`ta`). |
-| `FISH_VOICE_ID_KN` | *(unset)* | Optional Fish Audio voice `reference_id` for Kannada (`kn`). |
-| `FISH_VOICE_ID_DEFAULT` | *(unset)* | Optional fallback Fish Audio `reference_id` if a language-specific ID is unset. |
-| `FISH_TTS_MAX_TEXT_CHARS` | `1000` | Maximum characters allowed per `POST /synthesize` request. |
+| `VOICE_WHISPER_THREADS` | `min(6, max(4, cpu_count // 2))` | CPU threads for Whisper Small (`ctranslate2`). |
+| `VOICE_WORKER_STARTUP_TIMEOUT_S` | `120` | Startup/respawn timeout (seconds) for STT and Neural TTS workers. |
+| `VOICE_INFERENCE_TIMEOUT_S` | `60` | Timeout (seconds) per FFmpeg conversion or STT inference request. |
+| `FISH_API_KEY` | *(unset)* | Server-side Bearer key for Fish Audio `s3-pro-free` (never passed to offline subprocesses). |
+| `FISH_VOICE_ID_EN` / `TA` / `KN` | *(unset)* | Optional Fish Audio `reference_id` per language. |
+| `FISH_VOICE_ID_DEFAULT` | *(unset)* | Optional fallback Fish Audio `reference_id`. |
+| `FISH_TTS_MAX_TEXT_CHARS` | `1000` | Maximum characters allowed per `POST /synthesize` request (`1`–`5000` clamp). |
 | `FISH_TTS_TIMEOUT_S` | `15` | Per-attempt HTTP timeout (seconds) for Fish Audio requests. |
-| `FISH_TTS_TOTAL_TIMEOUT_S` | `25` | Bounded total timeout (seconds) across all retries for one `POST /synthesize` call. |
-| `FISH_TTS_MAX_RETRIES` | `2` | Maximum retries on pre-connect errors, `429`, or `503` in `online` mode (skipped when `mode=auto` has offline fallback). |
+| `FISH_TTS_TOTAL_TIMEOUT_S` | `25` | Bounded total timeout (seconds) across retries for `POST /synthesize`. |
+| `FISH_TTS_MAX_RETRIES` | `2` | Retries on pre-connect errors/`429`/`503` in `online` mode (0 retries in `auto` mode when offline MMS-TTS is ready). |
 | `FISH_TTS_MAX_CONCURRENCY` | `2` | Maximum simultaneous outbound Fish Audio TTS requests. |
-| `VOICE_TTS_MODE` | `auto` | Default TTS mode (`auto`, `online`, `offline`, or diagnostic `espeak`). |
-| `NEURAL_TTS_CACHE_SIZE` | `2` | Max MMS-TTS models kept in the LRU cache inside `neural_tts_worker.py` (`1`–`3`). |
-| `NEURAL_TTS_THREADS` | `min(6, max(4, cpu_count // 2))` | PyTorch CPU intra-op threads for MMS-TTS inference (`interop=1`). |
-| `OFFLINE_TTS_TIMEOUT_S` | `30` | Combined timeout (seconds) for offline MMS-TTS synthesis + FFmpeg MP3 encoding. |
+| `VOICE_TTS_MODE` | `auto` | Default `POST /synthesize` mode (`auto`, `online`, `offline`, or diagnostic `espeak`). |
+| `NEURAL_TTS_CACHE_SIZE` | `2` | Maximum MMS-TTS models retained in the LRU cache (`1`–`3`). |
+| `NEURAL_TTS_THREADS` | `min(6, max(4, cpu_count // 2))` | PyTorch CPU intra-op threads for MMS-TTS (`interop=1`). |
+| `OFFLINE_TTS_TIMEOUT_S` | `30` | Combined timeout (seconds) for MMS-TTS inference + FFmpeg MP3 encoding. |
 | `ESPEAK_NG_PATH` | *(auto-detected)* | Optional explicit path to `espeak-ng.exe` (diagnostic `mode="espeak"` only). |
 | `ESPEAK_VOICE_EN` / `TA` / `KN` | `en` / `ta` / `kn` | Diagnostic eSpeak NG voice names. |
 | `ESPEAK_SPEED` / `ESPEAK_PITCH` | *(default)* | Diagnostic eSpeak NG speed (`-s`) / pitch (`-p`). |
+| `OFFLINE_TTS_MAX_CONCURRENCY` | `2` | Maximum simultaneous diagnostic eSpeak NG subprocesses. |
+
+### CORS Configuration Details
+
+Configured in [app.py](file:///c:/Users/GINITH%20A/OneDrive/Desktop/CropAdvisor/voice/app.py):
+- `allow_origins`: Explicit origins from `VOICE_CORS_ORIGINS` (defaults to ports `3000` and `5173` on `localhost` and `127.0.0.1`; wildcard `*` is stripped).
+- `allow_credentials`: `false`
+- `allow_methods`: `["GET", "POST", "OPTIONS"]`
+- `allow_headers`: `["*"]`
+- `expose_headers`: `["Content-Disposition", "Cache-Control", "X-TTS-Engine", "X-TTS-Provider", "X-TTS-Model", "X-TTS-Mode", "X-TTS-Fallback-Used", "X-TTS-Fallback-Reason"]`
 
 ---
 
-## API Reference (For Frontend & Backend Integration)
+## API Integration Reference
 
-### `GET /health`
+### 1. `GET /health`
 
-Checks **runtime dependencies**, **local model cache readiness**, and **live persistent worker status** (including per-process RSS/peak RAM). Does not trigger inference or downloads.
+Reports runtime dependencies, local model caches, live STT worker status/RAM, and online/offline TTS readiness without triggering inference or downloads.
 
-#### Response (`200 OK` when `"status": "ok"`, `503 Service Unavailable` when `"warming_up"` or `"degraded"`)
+- **`200 OK` (`"status": "ok"`):** Runtime dependencies, STT models, and persistent workers are ready (startup complete).
+- **`503 Service Unavailable` (`"status": "warming_up"`):** Workers are still initializing/restarting (first ~50–60s after launch).
+- **`503 Service Unavailable` (`"status": "degraded"`):** A required runtime dependency, STT cached model, or STT worker failed.
+
+> Note: Missing `FISH_API_KEY` or a crashed `neural_tts_worker` is reported inside `tts` without breaking STT `200 ok` health.
 
 ```json
 {
@@ -243,33 +417,20 @@ Checks **runtime dependencies**, **local model cache readiness**, and **live per
 }
 ```
 
-> Note: Overall HTTP `200`/`503` readiness reflects the **offline STT** runtime and models (and waits during initial startup warmup for `neural_tts_worker`). `tts.offline.available` shows whether MMS-TTS + FFmpeg synthesis is ready; `tts.configured` shows whether `FISH_API_KEY` is set.
-
 ---
 
-### `POST /transcribe`
+### 2. `POST /transcribe`
 
-Transcribes an uploaded audio file.
+Transcribes uploaded audio (`multipart/form-data`) using Whisper Small (`en` + language detection) and IndicConformer (`ta`, `kn`). Single-request concurrency (`asyncio.Semaphore(1)`) prevents CPU/RAM overload.
 
 #### Request (`multipart/form-data`)
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `file` | File | Yes | Audio recording (`.wav`, `.mp3`, `.m4a`, `.mp4`, `.aac`, `.ogg`, `.oga`, `.opus`, `.flac`, `.webm`, `.amr`, `.3gp`). Max **15 MB**. |
-| `language` | String (Form) | No | Confirmed language code: `en`, `ta`, or `kn`. Omit (or leave blank) to run automatic language detection first. |
+| `file` | File | Yes | Audio file (`.wav`, `.mp3`, `.m4a`, `.mp4`, `.aac`, `.ogg`, `.oga`, `.opus`, `.flac`, `.webm`, `.amr`, `.3gp`). Max **15 MB**. |
+| `language` | String (Form) | No | Confirmed language (`en`, `ta`, or `kn`). Omit or leave blank for automatic detection. |
 
-#### Response 1: Confident Detection or Confirmed Language (`200 OK`)
-
-```json
-{
-  "status": "success",
-  "language": "en",
-  "engine": "whisper-small",
-  "text": "My tomato plant leaves are turning yellow. What should I do to protect my crops?"
-}
-```
-
-For Tamil (`ta`) or Kannada (`kn`), `engine` is `"indic-conformer"` and `text` is UTF-8 Tamil or Kannada script:
+#### Success Response (`200 OK`)
 
 ```json
 {
@@ -280,9 +441,11 @@ For Tamil (`ta`) or Kannada (`kn`), `engine` is `"indic-conformer"` and `text` i
 }
 ```
 
-#### Response 2: Low-Confidence Language Detection (`200 OK`)
+*(For English, `"language": "en"` and `"engine": "whisper-small"`.)*
 
-When `language` is omitted and confidence `< 60%`, margin between top two languages `< 15%`, or top Whisper language is outside `["en", "ta", "kn"]`:
+#### Low-Confidence Language Confirmation (`200 OK`)
+
+Returned when `language` is omitted and confidence `< 60%`, margin between top two supported languages `< 15%`, or top Whisper language is outside `["en", "ta", "kn"]`:
 
 ```json
 {
@@ -294,30 +457,23 @@ When `language` is omitted and confidence `< 60%`, margin between top two langua
 }
 ```
 
-**Recommended Frontend Flow:**
-1. Send `POST /transcribe` with `file` only.
-2. If `status === "success"`, display/submit `text` and `language`.
-3. If `status === "confirmation_required"`, prompt the user to confirm/select `en`, `ta`, or `kn` (pre-selecting `response.language`), then re-submit the same `file` with `language` set to the user's choice.
+#### Error Responses (`POST /transcribe`)
 
-#### Error Responses
-
-All errors return JSON with a `detail` message:
-
-| HTTP Status | Meaning |
+| HTTP Status | Cause |
 | --- | --- |
-| `400 Bad Request` | Uploaded file is empty (0 bytes) or contains corrupted/unreadable audio. |
-| `413 Payload Too Large` | Uploaded file exceeds the 15 MB limit. |
-| `415 Unsupported Media Type` | Unsupported file extension or non-audio MIME type. |
-| `422 Unprocessable Entity` | Missing `file` field or invalid `language` value (must be `en`, `ta`, or `kn`). |
-| `500 Internal Server Error` | Unexpected failure in the speech pipeline or missing runtime executable. |
-| `503 Service Unavailable` | Service warming up (`GET /health`), worker unavailable, or a timed-out in-process Whisper inference is still finishing. |
-| `504 Gateway Timeout` | FFmpeg conversion or model inference exceeded `VOICE_INFERENCE_TIMEOUT_S`. |
+| `400 Bad Request` | Empty file (0 bytes) or unreadable/corrupted audio stream. |
+| `413 Payload Too Large` | Upload exceeds `VOICE_MAX_UPLOAD_MB` (15 MB). |
+| `415 Unsupported Media Type` | Disallowed file extension or non-audio MIME type. |
+| `422 Unprocessable Entity` | Missing `file` or invalid `language` value (must be `en`, `ta`, or `kn`). |
+| `500 Internal Server Error` | Unexpected pipeline failure or missing runtime file. |
+| `503 Service Unavailable` | Worker unavailable/warming up, or a previously timed-out Whisper inference is still finishing (`InferenceBusyError`). |
+| `504 Gateway Timeout` | FFmpeg conversion or STT inference exceeded `VOICE_INFERENCE_TIMEOUT_S`. |
 
 ---
 
-### `POST /synthesize`
+### 3. `POST /synthesize`
 
-Synthesizes advisory text into **MP3 audio** (`audio/mpeg`), using Fish Audio's **`s3-pro-free`** online and **Meta MMS-TTS (`facebook/mms-tts-{eng,tam,kan}`) + FFmpeg** offline.
+Synthesizes advisory text into MP3 audio (`audio/mpeg`).
 
 #### Request (`application/json`)
 
@@ -331,27 +487,34 @@ Synthesizes advisory text into **MP3 audio** (`audio/mpeg`), using Fish Audio's 
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `text` | String | Yes | Non-empty text to speak (`1` to `FISH_TTS_MAX_TEXT_CHARS`, default `1000` chars). |
-| `language` | String | Yes | Language code: `en`, `ta`, or `kn`. |
-| `mode` | String | No | `"auto"` (default: fast online attempt with automatic MMS-TTS offline fallback), `"online"` (Fish Audio only), `"offline"` (MMS-TTS only, zero external network requests), or diagnostic `"espeak"`. |
+| `text` | String | Yes | Non-empty text (`1` to `FISH_TTS_MAX_TEXT_CHARS`, default `1000` chars). |
+| `language` | String | Yes | Target language (`en`, `ta`, or `kn`). |
+| `mode` | String | No | `"auto"` (default), `"online"`, `"offline"`, or diagnostic `"espeak"` (`"espeak-ng"`). |
+
+#### Routing Behavior by `mode`
+
+| Mode | Behavior | External Network Requests | Fallback on Error |
+| --- | --- | --- | --- |
+| `auto` *(default)* | Single fast Fish Audio `s3-pro-free` attempt; falls back to `mms-tts` on failure | Up to 1 if `FISH_API_KEY` set | Automatic to **`mms-tts`** (never `espeak-ng`) |
+| `online` | Fish Audio `s3-pro-free` only (with bounded retries & `Retry-After`) | Yes | None (returns `fallback_required: true` JSON) |
+| `offline` | Meta MMS-TTS (`facebook/mms-tts-{eng,tam,kan}`) + FFmpeg only | **Zero** | None |
+| `espeak` / `espeak-ng` | Explicit diagnostic eSpeak NG + FFmpeg | **Zero** | None |
 
 #### Success Response (`200 OK`)
 
 - **Content-Type:** `audio/mpeg`
 - **Headers (CORS-exposed):**
-  - `Cache-Control: no-store`, `Pragma: no-cache`
-  - `Content-Disposition: inline; filename="speech.mp3"`
-  - `X-TTS-Engine`: `"fish-audio"`, `"mms-tts"`, or diagnostic `"espeak-ng"`
-  - `X-TTS-Provider`: `"fish-audio"`, `"mms-tts"`, or diagnostic `"espeak-ng"`
-  - `X-TTS-Model`: `"s3-pro-free"` (online) or `"facebook/mms-tts-{eng,tam,kan}"` (offline)
+  - `Cache-Control: no-store`, `Pragma: no-cache`, `Content-Disposition: inline; filename="speech.mp3"`
+  - `X-TTS-Engine`: `"fish-audio"`, `"mms-tts"`, or `"espeak-ng"`
+  - `X-TTS-Provider`: `"fish-audio"`, `"mms-tts"`, or `"espeak-ng"`
+  - `X-TTS-Model`: `"s3-pro-free"` (online) or `"facebook/mms-tts-eng|tam|kan"` (offline; omitted for `espeak-ng`)
   - `X-TTS-Mode`: `"online"`, `"offline"`, or `"diagnostic-offline"`
   - `X-TTS-Fallback-Used`: `"true"` or `"false"`
-  - `X-TTS-Fallback-Reason`: Fish Audio failure reason (present when `X-TTS-Fallback-Used: true`)
-- **Body:** Binary MP3 audio bytes.
+  - `X-TTS-Fallback-Reason`: Fish Audio failure reason (present only when `X-TTS-Fallback-Used: true`)
 
-#### Error Distinction: Client Validation vs. Offline Fallback Required
+#### Error Responses (`POST /synthesize`)
 
-1. **Client Validation Error (`422 Unprocessable Entity`, `fallback_required: false`)** — invalid language, empty text, or text exceeding `max_text_chars`:
+1. **Client Validation Error (`422 Unprocessable Entity`, `fallback_required: false`):**
 
 ```json
 {
@@ -361,7 +524,8 @@ Synthesizes advisory text into **MP3 audio** (`audio/mpeg`), using Fish Audio's 
 }
 ```
 
-2. **Online Provider Unavailable (`429` / `502` / `503` / `504`, `fallback_required: true`)** — missing `FISH_API_KEY`, offline/network error, timeout, rate limit, auth/quota error, or invalid upstream audio:
+2. **Online TTS Unavailable (`429` / `502` / `503` / `504`, `fallback_required: true`):**
+   - Returned in `mode="online"`, or in `mode="auto"` when offline MMS-TTS is also unavailable (`"offline_tts_available": false`):
 
 ```json
 {
@@ -370,116 +534,228 @@ Synthesizes advisory text into **MP3 audio** (`audio/mpeg`), using Fish Audio's 
   "fallback_required": true,
   "provider": "fish-audio",
   "model": "s3-pro-free",
-  "reason": "network_unavailable"
+  "reason": "network_unavailable",
+  "offline_tts_available": false
 }
 ```
 
 Possible `reason` values: `missing_api_key`, `network_unavailable`, `timeout`, `rate_limited`, `auth_failed`, `billing_or_quota`, `provider_error`.
 
+3. **Explicit Offline / Diagnostic Unavailable (`503` or `504`):**
+
+```json
+{
+  "detail": "Offline neural TTS synthesis timed out.",
+  "error_code": "tts_offline_unavailable",
+  "fallback_required": true,
+  "offline_tts_available": false,
+  "reason": "offline_tts_timeout"
+}
+```
+
 ---
 
-## Quick Test Examples
+## Frontend JavaScript Integration Examples
 
-### Manual Live Fish Audio TTS Testing (`en`, `ta`, `kn`)
+The examples below assume the Voice API runs locally at `http://127.0.0.1:8001` and your frontend origin is listed in `VOICE_CORS_ORIGINS` (for example `http://localhost:5173`).
 
-Set your API key (and optional per-language `FISH_VOICE_ID_*`) in the server terminal **only**—never commit or print it:
-
-```powershell
-$env:FISH_API_KEY = "<your-fish-api-key>"
-# Optional per-language speaker IDs:
-# $env:FISH_VOICE_ID_EN = "<english-reference-id>"
-# $env:FISH_VOICE_ID_TA = "<tamil-reference-id>"
-# $env:FISH_VOICE_ID_KN = "<kannada-reference-id>"
-
-voice\.venv\Scripts\python.exe -m uvicorn voice.app:app --host 127.0.0.1 --port 8001 --workers 1
-```
-
-In a second terminal, test all three languages and verify `tts.configured: true` in `/health`:
-
-```powershell
-# 1. Confirm TTS readiness (key is never shown)
-Invoke-RestMethod http://127.0.0.1:8001/health | ConvertTo-Json -Depth 5
-
-# 2. English MP3
-curl.exe -X POST http://127.0.0.1:8001/synthesize `
-  -H "Content-Type: application/json" `
-  -d '{"text":"Water your tomato plants early in the morning.","language":"en"}' `
-  --output test_en.mp3
-
-# 3. Tamil MP3 (UTF-8 JSON via file to avoid PowerShell encoding quirks)
-'{"text":"தக்காளி செடிகளுக்கு காலையில் நீர் பாய்ச்சவும்.","language":"ta"}' | Set-Content -Encoding utf8 req_ta.json
-curl.exe -X POST http://127.0.0.1:8001/synthesize -H "Content-Type: application/json; charset=utf-8" --data-binary "@req_ta.json" --output test_ta.mp3
-
-# 4. Kannada MP3
-'{"text":"ಟೊಮೆಟೊ ಗಿಡಗಳಿಗೆ ಬೆಳಗ್ಗೆ ನೀರು ಹಾಕಿ.","language":"kn"}' | Set-Content -Encoding utf8 req_kn.json
-curl.exe -X POST http://127.0.0.1:8001/synthesize -H "Content-Type: application/json; charset=utf-8" --data-binary "@req_kn.json" --output test_kn.mp3
-```
-
-### Manual Offline Pronunciation Testing (`MMS-TTS`, `en`, `ta`, `kn`)
-
-To test offline neural TTS explicitly (without making any external network requests):
-
-```powershell
-# Start server without FISH_API_KEY (or pass "mode":"offline" in JSON)
-voice\.venv\Scripts\python.exe -m uvicorn voice.app:app --host 127.0.0.1 --port 8001 --workers 1
-```
-
-In a second terminal, generate and listen to all three languages:
-
-```powershell
-# English (explicit offline MMS-TTS)
-curl.exe -D headers_en.txt -X POST http://127.0.0.1:8001/synthesize `
-  -H "Content-Type: application/json" `
-  -d '{"text":"Apply neem oil spray in the evening to protect your tomato crop.","language":"en","mode":"offline"}' `
-  --output offline_en.mp3
-
-# Tamil (explicit offline MMS-TTS, UTF-8 file)
-'{"text":"மாலை நேரத்தில் வேப்ப எண்ணெய் தெளிக்கவும்.","language":"ta","mode":"offline"}' | Set-Content -Encoding utf8 off_ta.json
-curl.exe -D headers_ta.txt -X POST http://127.0.0.1:8001/synthesize -H "Content-Type: application/json; charset=utf-8" --data-binary "@off_ta.json" --output offline_ta.mp3
-
-# Kannada (explicit offline MMS-TTS, UTF-8 file)
-'{"text":"ಸಂಜೆ ವೇಳೆಯಲ್ಲಿ ಬೇವಿನ ಎಣ್ಣೆ ಸಿಂಪಡಿಸಿ.","language":"kn","mode":"offline"}' | Set-Content -Encoding utf8 off_kn.json
-curl.exe -D headers_kn.txt -X POST http://127.0.0.1:8001/synthesize -H "Content-Type: application/json; charset=utf-8" --data-binary "@off_kn.json" --output offline_kn.mp3
-```
-
-Verify `headers_en.txt` / `headers_ta.txt` / `headers_kn.txt` contain `X-TTS-Engine: mms-tts`, `X-TTS-Mode: offline`, `X-TTS-Model: facebook/mms-tts-...`, and `Cache-Control: no-store`, and open `offline_en.mp3`, `offline_ta.mp3`, and `offline_kn.mp3` in your media player. (Diagnostic `eSpeak NG` is only invoked if `"mode":"espeak"` is passed explicitly.)
-
-### `curl`
-
-```bash
-# Health check
-curl http://127.0.0.1:8001/health
-
-# Auto-detect language
-curl -X POST http://127.0.0.1:8001/transcribe \
-  -F "file=@voice/english.m4a"
-
-# Explicit language confirmation (en, ta, kn)
-curl -X POST http://127.0.0.1:8001/transcribe \
-  -F "file=@voice/tamil.m4a" \
-  -F "language=ta"
-```
-
-### JavaScript (`fetch`)
+### 1. Microphone Recording & Audio Upload (`POST /transcribe`)
 
 ```javascript
-const formData = new FormData();
-formData.append("file", audioBlob, "recording.webm");
-if (confirmedLanguage) {
-  formData.append("language", confirmedLanguage); // "en" | "ta" | "kn"
+const VOICE_API_BASE = "http://127.0.0.1:8001";
+
+async function recordMicrophoneClip(durationMs = 5000) {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+    ? "audio/webm;codecs=opus"
+    : "audio/webm";
+  const recorder = new MediaRecorder(stream, { mimeType });
+  const chunks = [];
+
+  recorder.ondataavailable = (event) => {
+    if (event.data.size > 0) chunks.push(event.data);
+  };
+
+  return new Promise((resolve, reject) => {
+    recorder.onerror = (err) => {
+      stream.getTracks().forEach((t) => t.stop());
+      reject(err);
+    };
+    recorder.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      resolve(new Blob(chunks, { type: "audio/webm" }));
+    };
+    recorder.start();
+    setTimeout(() => recorder.stop(), durationMs);
+  });
 }
 
-const response = await fetch("http://127.0.0.1:8001/transcribe", {
-  method: "POST",
-  body: formData,
-});
-const data = await response.json();
+async function transcribeWithConfirmation(audioBlob, confirmedLanguage = null, promptUserForLanguage) {
+  const formData = new FormData();
+  formData.append("file", audioBlob, "recording.webm");
+  if (confirmedLanguage) {
+    formData.append("language", confirmedLanguage); // "en" | "ta" | "kn"
+  }
+
+  const response = await fetch(`${VOICE_API_BASE}/transcribe`, {
+    method: "POST",
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({ detail: "Transcription failed" }));
+    throw new Error(err.detail || `HTTP ${response.status}`);
+  }
+
+  const data = await response.json();
+
+  if (data.status === "confirmation_required") {
+    // Ask farmer to confirm suggested language (en, ta, or kn), then re-submit
+    const chosenLanguage = await promptUserForLanguage(data.language, data.confidence);
+    return transcribeWithConfirmation(audioBlob, chosenLanguage, promptUserForLanguage);
+  }
+
+  return data; // { status: "success", language: "en"|"ta"|"kn", engine: "...", text: "..." }
+}
+```
+
+### 2. Synthesizing & Playing MP3 Advice (`POST /synthesize`)
+
+```javascript
+async function speakAdvice(text, language, mode = "auto") {
+  const response = await fetch(`${VOICE_API_BASE}/synthesize`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, language, mode }),
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({ detail: "Synthesis failed" }));
+    throw new Error(err.detail || `HTTP ${response.status}`);
+  }
+
+  const engine = response.headers.get("X-TTS-Engine");
+  const ttsMode = response.headers.get("X-TTS-Mode");
+  const fallbackUsed = response.headers.get("X-TTS-Fallback-Used") === "true";
+
+  const mp3Blob = await response.blob();
+  const audioUrl = URL.createObjectURL(mp3Blob);
+  const audio = new Audio(audioUrl);
+
+  audio.addEventListener("ended", () => URL.revokeObjectURL(audioUrl), { once: true });
+  audio.addEventListener("error", () => URL.revokeObjectURL(audioUrl), { once: true });
+  await audio.play();
+
+  return { engine, ttsMode, fallbackUsed };
+}
 ```
 
 ---
 
-## Current Scope Notes
+## Agricultural AI Backend Integration Flow
 
-- Offline speech recognition (`GET /health`, `POST /transcribe`) runs locally on CPU.
-- Online Text-to-Speech (`POST /synthesize`) uses Fish Audio `s3-pro-free` and automatically falls back to local **Meta MMS-TTS (`CC-BY-NC-4.0`) + FFmpeg** when unavailable (or when `mode="offline"` is requested).
-- Offline mobile execution is not implemented or claimed based on desktop/laptop tests.
+The Voice AI service is a **stateless speech microservice** (no database, user accounts, or crop knowledge base). In the CropAdvisor architecture:
+
+1. **Speech-to-Text (`frontend/` or `backend/` -> `voice/`):**
+   - Audio captured from the farmer is sent to `POST /transcribe` on `http://127.0.0.1:8001/transcribe`.
+   - If `"status": "confirmation_required"` is returned, the UI confirms `"en"`, `"ta"`, or `"kn"` and re-submits the audio with `language` set.
+   - The final response yields `{ "text": "<farmer query>", "language": "en" | "ta" | "kn" }`.
+2. **Agricultural Advisory Generation (`backend/`):**
+   - Your backend's advisory pipeline receives the confirmed `text` and `language` code, generates the farming recommendation **in that same language** (`en`, `ta`, or `kn`), and returns the localized advisory text alongside `language`.
+3. **Text-to-Speech (`backend/` or `frontend/` -> `voice/`):**
+   - Pass `{ "text": "<advisory text>", "language": "en" | "ta" | "kn", "mode": "auto" }` to `POST /synthesize`.
+   - Note: `POST /synthesize` enforces `FISH_TTS_MAX_TEXT_CHARS` (default `1000` characters). Keep spoken advisory responses concise or split multi-paragraph advice by sentence before calling `/synthesize`.
+   - Receive `audio/mpeg` MP3 bytes (`Cache-Control: no-store`) and play the audio back to the farmer.
+
+---
+
+## Remote, LAN & Offline Deployment Boundaries
+
+- **`127.0.0.1:8001` is loopback-only:** Binding `--host 127.0.0.1` restricts access strictly to processes on the same laptop/desktop. Mobile phones, tablets, or separate machines cannot reach `127.0.0.1:8001`.
+- **LAN / remote testing (if needed later):** Requires binding an accessible interface/reverse proxy with TLS (browsers restrict `navigator.mediaDevices.getUserMedia` to HTTPS or `localhost`) and explicitly adding the frontend origin to `VOICE_CORS_ORIGINS`.
+- **Laptop offline vs. standalone offline mobile:**
+  - All offline STT (`Whisper Small`, `IndicConformer`) and offline TTS (`Meta MMS-TTS` + `FFmpeg`) verification in this repository was performed on **Windows x64 desktop/laptop hardware** (~3.88 GB resident RAM across 3 Python processes, `voice/.venv` + `voice/.venv-indic`).
+  - **Standalone offline mobile execution is NOT implemented** and cannot be assumed from laptop tests.
+
+---
+
+## Windows Troubleshooting Guide
+
+| Symptom | Root Cause | Resolution |
+| --- | --- | --- |
+| `regex` import error or Windows Application Control block in `.venv-indic` | Newer `regex` wheels can trigger Windows Application Control policy | Keep `regex==2025.11.3` pinned from `voice/requirements-indic.txt`. Do **not** disable Windows security protections. |
+| PowerShell blocks `Activate.ps1` (`running scripts is disabled`) | Default Windows PowerShell ExecutionPolicy | Do not weaken system security policies; run `voice\.venv\Scripts\python.exe` and `voice\.venv-indic\Scripts\python.exe` directly. |
+| `ffmpeg` missing or `ffmpeg_ready: false` in `/health` | FFmpeg not installed or current terminal predates `PATH` edit | Install FFmpeg, add its `bin` folder to `PATH`, and open a **new** PowerShell window; verify with `ffmpeg -version`. |
+| `GET /health` returns `503 warming_up` right after start | Models take ~50–60s to load in parallel | Wait ~60s and poll `GET /health` until `"status": "ok"` (`200`). |
+| `GET /health` returns `503 degraded` with `missing_files` | Models not pre-cached locally while `local_files_only=True` is enforced | Run the Step 4 model download commands while online. |
+| Hugging Face warning about symlinks (`HF_HUB_DISABLE_SYMLINKS_WARNING`) | Windows without Developer Mode uses file copies instead of symlinks | Harmless (models cache normally). Optionally set `$env:HF_HUB_DISABLE_SYMLINKS_WARNING = "1"`. |
+| Garbled Tamil/Kannada characters with `curl.exe` in PowerShell | PowerShell passes inline UTF-8 quotes incorrectly to native `curl.exe` | Write JSON to a UTF-8 file in `$env:TEMP\` and pass `--data-binary "@$env:TEMP\payload.json"`. |
+| `[Errno 10048]` port `8001` already in use | Previous Uvicorn server still running | Stop the existing terminal with `Ctrl+C` or inspect with `netstat -ano \| findstr :8001`. |
+| `504` on long `mode="offline"` Kannada/Tamil text | Synthesis + FFmpeg exceeded `OFFLINE_TTS_TIMEOUT_S` (30s) | Shorten/split paragraphs under ~300–500 chars or increase `OFFLINE_TTS_TIMEOUT_S`. |
+
+### PowerShell Quick Verification Snippets (Outputs Saved Outside Repo)
+
+```powershell
+# 1. Check health using Invoke-WebRequest -UseBasicParsing
+(Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:8001/health").Content
+
+# 2. Test English offline synthesis (saved to $env:TEMP)
+$bodyEn = '{"text":"Water your tomato plants early in the morning.","language":"en","mode":"offline"}'
+Invoke-WebRequest -UseBasicParsing -Method POST -Uri "http://127.0.0.1:8001/synthesize" `
+  -ContentType "application/json" -Body $bodyEn -OutFile "$env:TEMP\mms_en.mp3"
+
+# 3. Test Tamil & Kannada offline synthesis via UTF-8 temp JSON + curl.exe (saved to $env:TEMP)
+'{"text":"மாலை நேரத்தில் வேப்ப எண்ணெய் தெளிக்கவும்.","language":"ta","mode":"offline"}' | Set-Content -Encoding utf8 "$env:TEMP\req_ta.json"
+curl.exe -D "$env:TEMP\headers_ta.txt" -X POST http://127.0.0.1:8001/synthesize `
+  -H "Content-Type: application/json; charset=utf-8" --data-binary "@$env:TEMP\req_ta.json" `
+  --output "$env:TEMP\mms_ta.mp3"
+
+'{"text":"ಸಂಜೆ ವೇಳೆಯಲ್ಲಿ ಬೇವಿನ ಎಣ್ಣೆ ಸಿಂಪಡಿಸಿ.","language":"kn","mode":"offline"}' | Set-Content -Encoding utf8 "$env:TEMP\req_kn.json"
+curl.exe -D "$env:TEMP\headers_kn.txt" -X POST http://127.0.0.1:8001/synthesize `
+  -H "Content-Type: application/json; charset=utf-8" --data-binary "@$env:TEMP\req_kn.json" `
+  --output "$env:TEMP\mms_kn.mp3"
+```
+
+---
+
+## Licensing & Attribution
+
+| Component | Attribution | License & Restrictions |
+| --- | --- | --- |
+| **Whisper Small (`faster-whisper`)** | OpenAI Whisper / SYSTRAN `faster-whisper` | `MIT` |
+| **IndicConformer (`ai4bharat/indic-conformer-600m-multilingual`)** | AI4Bharat | Governed by the model's Hugging Face repository license/gating terms |
+| **Meta MMS-TTS (`facebook/mms-tts-{eng,tam,kan}`)** | Meta AI Massively Multilingual Speech (MMS) | **`CC-BY-NC-4.0` (Non-Commercial Only)** — attribution required; **must be replaced before commercial deployment** |
+| **Fish Audio (`s3-pro-free`)** | Fish Audio API | Free-tier terms & fair-use rate limits; no zero-data-retention or production SLA on free tier |
+| **eSpeak NG (`1.52.0`, optional diagnostic)** | eSpeak NG Project | **`GPL-3.0-or-later`** — external CLI dependency only; do not bundle binaries into this repo without GPLv3 compliance |
+
+---
+
+## Git Hygiene Verification
+
+Root [.gitignore](file:///c:/Users/GINITH%20A/OneDrive/Desktop/CropAdvisor/.gitignore) excludes virtual environments (`.venv/`, `.venv-indic/`), secret files (`.env`, `.env.*`), model weight files (`*.pt`, `*.pth`, `*.onnx`, `*.safetensors`), and sample voice test files (`/voice/*.m4a`, `/voice/*.wav`, `/voice/indic_*.txt`, `/voice/kannada_transcript.txt`).
+
+Before committing any changes, verify only source, requirements, and documentation files are tracked:
+
+```powershell
+git status
+git ls-files voice
+```
+
+Keep temporary `.mp3` outputs and test JSON payloads in `$env:TEMP` rather than inside the repository.
+
+---
+
+## Final Teammate Setup & Verification Checklist
+
+- [ ] Windows 10/11 x64 with **Python 3.11** installed (`py -3.11 --version`) and **10–12 GB** free disk space / **8+ GB** RAM (16 GB recommended).
+- [ ] **FFmpeg** installed on `PATH` with `libmp3lame` (`ffmpeg -version`).
+- [ ] Created `voice\.venv` and installed `voice\requirements.txt` (`pip check` clean).
+- [ ] Created `voice\.venv-indic` and installed `voice\requirements-indic.txt` (`pip check` clean, `regex==2025.11.3` verified).
+- [ ] Cached `Systran/faster-whisper-small` locally.
+- [ ] Authenticated with Hugging Face if prompted and cached `ai4bharat/indic-conformer-600m-multilingual`.
+- [ ] Cached Safetensors + tokenizer files for `facebook/mms-tts-eng`, `facebook/mms-tts-tam`, and `facebook/mms-tts-kan`, and verified offline loading.
+- [ ] Set `$env:FISH_API_KEY` in the server terminal (optional; omit to test automatic offline fallback) without saving it to Git.
+- [ ] Started server with `--workers 1`: `voice\.venv\Scripts\python.exe -m uvicorn voice.app:app --host 127.0.0.1 --port 8001 --workers 1`.
+- [ ] Confirmed `GET /health` returns HTTP `200` with `"status": "ok"`, `worker_status` ready, and `tts.offline.available: true`.
+- [ ] Tested `POST /transcribe` (`en`, `ta`, `kn` + low-confidence confirmation flow) and `POST /synthesize` (`auto` and `offline` modes saving MP3s to `$env:TEMP`).
+- [ ] Verified `git status` shows no untracked secrets, models, or audio files.
