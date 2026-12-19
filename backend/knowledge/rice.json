@@ -1,0 +1,166 @@
+[
+  {
+    "id": "rice_disease_001",
+    "crop_id": "rice",
+    "aliases": {
+      "en": ["rice", "paddy", "nel", "bhatta"],
+      "ta": ["நெல்", "நெல்லு", "நெற்பயிர்"],
+      "kn": ["ಭತ್ತ", "ಅಕ್ಕಿ ಬೆಳೆ"]
+    },
+    "category": "crop_disease",
+    "symptom_groups": [
+      [
+        "blast",
+        "spindle spots",
+        "diamond spots",
+        "gray center",
+        "burnt appearance",
+        "leaf spots",
+        "குலை நோய்",
+        "இலை புள்ளி",
+        "ಬೆಂಕಿ ರೋಗ",
+        "ಎಲೆ ಚುಕ್ಕೆ"
+      ],
+      [
+        "neck rot",
+        "panicle blast",
+        "node rot",
+        "கழுத்து குலை",
+        "ಕುತ್ತಿಗೆ ಕೊಳೆತ"
+      ]
+    ],
+    "symptoms": [
+      "spindle-shaped leaf spots with gray-white centers and dark brown margins",
+      "burnt field appearance under severe infection",
+      "dark lesions on stem nodes or panicle neck"
+    ],
+    "possible_causes": [
+      "Rice blast (Magnaporthe oryzae / Pyricularia oryzae)",
+      "Excess nitrogen application combined with humid conditions"
+    ],
+    "verified_facts": [
+      "Rice blast produces spindle-shaped lesions with gray-white centers and dark brown margins.",
+      "Excessive nitrogen fertilizer increases susceptibility to rice blast.",
+      "Destroying infected crop stubble and grassy weed hosts reduces carryover."
+    ],
+    "recommended_actions": [
+      "Inspect leaves, nodes, and panicle necks for spindle-shaped lesions.",
+      "Avoid excessive nitrogen top-dressing and split nitrogen applications based on Leaf Color Chart observations.",
+      "Remove infected stubble and weed hosts after harvest.",
+      "Consult a local agricultural extension officer or KVK before applying recommended systemic fungicides."
+    ],
+    "precautions": [
+      "Do not apply extra nitrogen fertilizer when blast symptoms are present.",
+      "Do not invent fungicide names or application dosages.",
+      "Prefer resistant regional varieties in future seasons."
+    ],
+    "region": "India - general guidance",
+    "source_name": "Tamil Nadu Agricultural University",
+    "source_url": "https://agritech.tnau.ac.in/crop_protection/rice/rice_blast.html",
+    "source_attribution": "TNAU Agritech Portal - Rice Blast",
+    "review_status": "source_checked_expert_review_pending",
+    "last_verified": "2026-12-18"
+  },
+  {
+    "id": "rice_pest_001",
+    "crop_id": "rice",
+    "aliases": {
+      "en": ["rice", "paddy", "nel", "bhatta"],
+      "ta": ["நெல்", "நெல்லு", "நெற்பயிர்"],
+      "kn": ["ಭತ್ತ", "ಅಕ್ಕಿ ಬೆಳೆ"]
+    },
+    "category": "pest_control",
+    "symptom_groups": [
+      [
+        "green leafhopper",
+        "leafhopper",
+        "hopper",
+        "sucking pests",
+        "பச்சை தத்துப்பூச்சி",
+        "தத்துப்பூச்சி",
+        "ಹಸಿರು ಜಿಗಿಹುಳು",
+        "ಜಿಗಿಹುಳು"
+      ],
+      [
+        "yellowing from tip",
+        "orange yellow leaves",
+        "stunted growth",
+        "tungro",
+        "துங்ரோ",
+        "நுனி மஞ்சள்",
+        "ತುದಿ ಹಳದಿ",
+        "ಕುಂಠಿತ ಬೆಳವಣಿಗೆ"
+      ]
+    ],
+    "symptoms": [
+      "yellowing and drying of rice leaves from the tip downward",
+      "orange-yellow discoloration and stunted plants",
+      "presence of small green leafhoppers on plants"
+    ],
+    "possible_causes": [
+      "Green leafhopper feeding damage",
+      "Rice tungro virus transmitted by green leafhopper"
+    ],
+    "verified_facts": [
+      "Green leafhoppers suck plant sap and transmit Rice Tungro Virus.",
+      "Grassy weeds on field bunds act as alternate hosts for leafhoppers.",
+      "Conserving natural predators such as spiders and dragonflies helps suppress hopper populations."
+    ],
+    "recommended_actions": [
+      "Inspect the base and leaves of plants for green leafhoppers and check whether yellowing starts at leaf tips.",
+      "Keep field bunds free of grassy weeds.",
+      "Monitor pest numbers against local economic threshold levels before taking control action.",
+      "Avoid unnecessary early broad-spectrum sprays that kill beneficial spiders."
+    ],
+    "precautions": [
+      "Confirm pest presence before applying any insecticide.",
+      "Do not invent pesticide products or dosages.",
+      "Consult local KVK or extension advisories if tungro-like stunting spreads."
+    ],
+    "region": "India - general guidance",
+    "source_name": "Tamil Nadu Agricultural University",
+    "source_url": "https://agritech.tnau.ac.in/crop_protection/rice_diseases.html",
+    "source_attribution": "TNAU Agritech Portal - Rice Crop Protection",
+    "review_status": "source_checked_expert_review_pending",
+    "last_verified": "2026-12-18"
+  },
+  {
+    "id": "rice_irrigation_001",
+    "crop_id": "rice",
+    "aliases": {
+      "en": ["rice", "paddy", "nel", "bhatta"],
+      "ta": ["நெல்", "நெல்லு", "நெற்பயிர்"],
+      "kn": ["ಭತ್ತ", "ಅಕ್ಕಿ ಬೆಳೆ"]
+    },
+    "category": "irrigation",
+    "symptoms": [
+      "water management in paddy",
+      "irrigation scheduling for rice",
+      "stagnant water or moisture stress"
+    ],
+    "possible_causes": [
+      "Moisture stress at critical reproductive stages",
+      "Excessive continuous deep submergence"
+    ],
+    "verified_facts": [
+      "Panicle initiation, booting, heading, and flowering are critical moisture-sensitive stages in rice.",
+      "Alternate wetting and drying (AWD) under SRI saves water while supporting root growth.",
+      "Continuous stagnant water can reduce root aeration and favor certain pests."
+    ],
+    "recommended_actions": [
+      "Check actual field water depth and soil wetness before irrigating.",
+      "Avoid moisture stress during panicle initiation, booting, heading, and flowering.",
+      "Consider alternate wetting and drying where soil drainage and canal schedules allow."
+    ],
+    "precautions": [
+      "Do not follow fixed irrigation dates without checking standing water and rainfall.",
+      "Ensure proper drainage if water remains stagnant for extended periods."
+    ],
+    "region": "India - general guidance",
+    "source_name": "Tamil Nadu Agricultural University",
+    "source_url": "https://agritech.tnau.ac.in/agriculture/crop_production_varieties.html",
+    "source_attribution": "TNAU Agritech Portal - Crop Production",
+    "review_status": "source_checked_expert_review_pending",
+    "last_verified": "2026-12-18"
+  }
+]

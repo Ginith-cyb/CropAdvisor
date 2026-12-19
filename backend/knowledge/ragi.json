@@ -1,0 +1,163 @@
+[
+  {
+    "id": "ragi_disease_001",
+    "crop_id": "ragi",
+    "aliases": {
+      "en": ["ragi", "finger millet", "kezhvaragu"],
+      "ta": ["ராகி", "கேழ்வரகு", "கேப்பை"],
+      "kn": ["ರಾಗಿ"]
+    },
+    "category": "crop_disease",
+    "symptom_groups": [
+      [
+        "blast",
+        "spindle spots",
+        "brown spots",
+        "leaf spots",
+        "neck blast",
+        "finger blast",
+        "குலை நோய்",
+        "இலை புள்ளி",
+        "ಬೆಂಕಿ ರೋಗ",
+        "ಕತ್ತು ಬೆಂಕಿ ರೋಗ",
+        "ಎಲೆ ಚುಕ್ಕೆ"
+      ],
+      [
+        "chaffy grains",
+        "dried earhead",
+        "broken neck",
+        "காய்ந்த கதிர்",
+        "ತೆನೆ ಒಣಗುವಿಕೆ"
+      ]
+    ],
+    "symptoms": [
+      "spindle-shaped brown spots on ragi leaves",
+      "darkening and breaking of the earhead neck",
+      "chaffy or poorly filled fingers in the earhead"
+    ],
+    "possible_causes": [
+      "Ragi blast (Pyricularia grisea) affecting leaf, neck, or finger",
+      "Humid weather and dense crop canopy"
+    ],
+    "verified_facts": [
+      "Ragi blast can infect leaves, the earhead neck, and developing fingers.",
+      "Neck and finger blast reduce grain filling and cause chaffy earheads.",
+      "Seed treatment and clean cultivation reduce early disease buildup."
+    ],
+    "recommended_actions": [
+      "Inspect leaves, neck below the earhead, and fingers for dark brown lesions.",
+      "Avoid excessive nitrogen application and maintain recommended spacing.",
+      "Remove severely affected plant debris after harvest.",
+      "Consult a local KVK or agricultural officer before using any fungicide spray."
+    ],
+    "precautions": [
+      "Do not treat every leaf spot as blast without field verification.",
+      "Do not invent chemical names or dosages."
+    ],
+    "region": "India - general guidance",
+    "source_name": "Tamil Nadu Agricultural University",
+    "source_url": "https://agritech.tnau.ac.in/crop_protection/ragi_diseases.html",
+    "source_attribution": "TNAU Agritech Portal - Ragi Diseases",
+    "review_status": "source_checked_expert_review_pending",
+    "last_verified": "2026-12-18"
+  },
+  {
+    "id": "ragi_pest_001",
+    "crop_id": "ragi",
+    "aliases": {
+      "en": ["ragi", "finger millet", "kezhvaragu"],
+      "ta": ["ராகி", "கேழ்வரகு", "கேப்பை"],
+      "kn": ["ರಾಗಿ"]
+    },
+    "category": "pest_control",
+    "symptom_groups": [
+      [
+        "dead heart",
+        "pink stem borer",
+        "stem borer",
+        "shoot damage",
+        "தண்டு துளைப்பான்",
+        "குருத்து வாடல்",
+        "ಕಾಂಡ ಕೊರಕ",
+        "ಸುಳಿ ಒಣಗುವಿಕೆ"
+      ],
+      [
+        "leaf eating caterpillar",
+        "armyworm",
+        "chewed leaves",
+        "whorl damage",
+        "படைப்புழு",
+        "இலை கடிக்கும் புழு",
+        "ಸೈನಿಕ ಹುಳು",
+        "ಎಲೆ ತಿನ್ನುವ ಹುಳು"
+      ]
+    ],
+    "symptoms": [
+      "drying of central shoot (dead heart)",
+      "caterpillar feeding on leaves or central whorl"
+    ],
+    "possible_causes": [
+      "Pink stem borer infestation",
+      "Armyworm or leaf-eating caterpillar feeding"
+    ],
+    "verified_facts": [
+      "Stem borer larvae bore into ragi stems and cause central shoot drying.",
+      "Early detection of egg masses and young caterpillars reduces defoliation.",
+      "Deep ploughing after harvest exposes soil-dwelling pupae."
+    ],
+    "recommended_actions": [
+      "Inspect central shoots for dead hearts and check leaf undersides for caterpillars or egg masses.",
+      "Pull out and destroy dead-heart affected tillers early.",
+      "Check with a local agricultural extension officer for suitable IPM or bio-pesticide options."
+    ],
+    "precautions": [
+      "Confirm the pest species before choosing any treatment.",
+      "Do not invent insecticide products or spray rates."
+    ],
+    "region": "India - general guidance",
+    "source_name": "Tamil Nadu Agricultural University",
+    "source_url": "https://agritech.tnau.ac.in/crop_protection/ragi_pests.html",
+    "source_attribution": "TNAU Agritech Portal - Pests of Ragi",
+    "review_status": "source_checked_expert_review_pending",
+    "last_verified": "2026-12-18"
+  },
+  {
+    "id": "ragi_yield_001",
+    "crop_id": "ragi",
+    "aliases": {
+      "en": ["ragi", "finger millet", "kezhvaragu"],
+      "ta": ["ராகி", "கேழ்வரகு", "கேப்பை"],
+      "kn": ["ರಾಗಿ"]
+    },
+    "category": "crop_yield",
+    "symptoms": [
+      "low yield in ragi",
+      "poor earhead development",
+      "rainfed millet stress"
+    ],
+    "possible_causes": [
+      "Moisture stress during flowering and grain filling",
+      "Suboptimal plant population or nutrient imbalance"
+    ],
+    "verified_facts": [
+      "Ragi is cultivated under both rainfed and irrigated conditions across multiple seasons.",
+      "Intercropping ragi with pigeon pea (redgram) or field beans helps stabilize rainfed farm returns.",
+      "Balanced nutrition based on soil testing supports uniform tillering and grain filling."
+    ],
+    "recommended_actions": [
+      "Check soil moisture and weeding status, especially during early establishment and flowering.",
+      "Consider soil testing before applying nutrients.",
+      "Evaluate intercropping ragi with pulses like pigeon pea in rainfed fields with local extension advice."
+    ],
+    "precautions": [
+      "Do not apply blanket chemical fertilizer doses without soil or crop-stage assessment.",
+      "Adapt variety selection to local seasonal rainfall patterns."
+    ],
+    "region": "India - general guidance",
+    "source_name": "Tamil Nadu Agricultural University",
+    "source_url": "https://agritech.tnau.ac.in/agriculture/crop_production_varieties.html",
+    "source_attribution": "TNAU Agritech Portal - Crop Production",
+    "review_status": "source_checked_expert_review_pending",
+    "last_verified": "2026-12-18"
+  }
+]

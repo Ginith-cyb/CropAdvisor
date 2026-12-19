@@ -1,0 +1,44 @@
+﻿[
+  {
+    "id": "brinjal_yield_001",
+    "crop_id": "brinjal",
+    "aliases": {
+      "en": ["brinjal", "eggplant", "aubergine", "kathirikkai", "badanekayi"],
+      "ta": ["கத்தரிக்காய்", "கத்தரி"],
+      "kn": ["ಬದನೆಕಾಯಿ", "ಬದನೆ"]
+    },
+    "category": "crop_yield",
+    "symptoms": [
+      "small fruits",
+      "poor fruit development"
+    ],
+    "possible_causes": [
+      "Water stress during fruit development",
+      "Unsuitable soil conditions",
+      "Pest damage"
+    ],
+    "verified_facts": [
+      "Normal fruit size differs between brinjal varieties.",
+      "Adequate moisture is important during flowering and fruit development.",
+      "Brinjal prefers soil with good drainage.",
+      "Shoot and fruit borer is a major brinjal pest."
+    ],
+    "recommended_actions": [
+      "Confirm the crop variety and expected fruit size.",
+      "Check soil moisture before adjusting irrigation.",
+      "Inspect fruits and shoots for pest damage."
+    ],
+    "precautions": [
+      "Do not assume small fruits indicate disease.",
+      "Do not prescribe fertilizer without sufficient soil information.",
+      "Do not recommend pesticides without pest identification.",
+      "Avoid fixed irrigation schedules without checking field conditions."
+    ],
+    "region": "India - general guidance",
+    "source_name": "ICAR-IIVR",
+    "source_url": "https://icariivr.org.in/brinjal/",
+    "source_attribution": "Source: ICAR-IIVR Website (https://icariivr.org.in/)",
+    "review_status": "source_checked_expert_review_pending",
+    "last_verified": "2026-12-16"
+  }
+]

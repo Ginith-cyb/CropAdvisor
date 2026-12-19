@@ -1,0 +1,182 @@
+import os
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request, Response, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.exceptions import RequestValidationError
+from starlette.responses import JSONResponse
+from security_middleware import SecurityMiddleware, RateLimits, validate_production_config
+
+from database import initialize_database
+from auth_login import initialize_login_challenges, register_login_routes
+
+from session_repository import (
+    initialize_sessions,
+    validate_session,
+    revoke_session,
+    revoke_all_sessions,
+    cleanup_sessions
+)
+
+COOKIE_NAME = "cropadvisor_session"
+
+
+def create_app(
+    *,
+    db_path=None,
+    frontend_origin=None,
+    secure_cookies=True
+):
+
+    origin = frontend_origin or os.environ.get(
+        "FRONTEND_ORIGIN",
+        "http://localhost:5173"
+    )
+
+    validate_production_config(origin, secure_cookies)
+
+    @asynccontextmanager
+    async def lifespan(app):
+
+        initialize_database(db_path)
+        from report_repository import initialize_report_storage
+        initialize_report_storage(db_path)
+        initialize_sessions(db_path)
+        cleanup_sessions(db_path=db_path)
+        initialize_login_challenges(db_path)
+
+        yield
+
+    app = FastAPI(
+        title="CropAdvisor API",
+        version="0.1.0",
+        lifespan=lifespan
+    )
+
+    app.state.security_limits = RateLimits()
+    app.add_middleware(SecurityMiddleware, limits=app.state.security_limits)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request, error):
+        return JSONResponse({"detail": "Invalid request"}, status_code=422)
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[origin],
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_headers=["Content-Type", "X-CSRF-Token"]
+    )
+
+    def require_user(request):
+
+        token = request.cookies.get(COOKIE_NAME)
+
+        identity = validate_session(
+            token, db_path=db_path
+        )
+
+        if identity is None:
+
+            raise HTTPException(
+                status_code=401,
+                detail="Authentication required",
+                headers={"Cache-Control": "no-store"}
+            )
+
+        return identity
+
+    def require_origin(request):
+
+        if request.headers.get("origin") != origin:
+
+            raise HTTPException(
+                status_code=403,
+                detail="Untrusted request origin"
+            )
+
+    def clear_cookie(response):
+
+        response.delete_cookie(
+            COOKIE_NAME,
+            path="/",
+            httponly=True,
+            secure=secure_cookies,
+            samesite="lax"
+        )
+
+        response.headers["Cache-Control"] = "no-store"
+
+    @app.get("/health")
+    def health():
+
+        return {
+            "status": "healthy",
+            "service": "CropAdvisor Backend"
+        }
+
+    @app.get("/auth/me")
+    def current_user(
+        request: Request,
+        response: Response
+    ):
+
+        identity = require_user(request)
+
+        response.headers["Cache-Control"] = "no-store"
+
+        return {
+            "user_id": identity["user_id"],
+            "name": identity["name"],
+            "email": identity["email"],
+            "session_expires_at": identity["expires_at"]
+        }
+
+    @app.post("/auth/logout")
+    def logout(
+        request: Request,
+        response: Response
+    ):
+
+        require_origin(request)
+
+        token = request.cookies.get(COOKIE_NAME)
+
+        revoke_session(token, db_path=db_path)
+
+        clear_cookie(response)
+
+        return {"status": "logged_out"}
+
+    @app.post("/auth/logout-all")
+    def logout_all(
+        request: Request,
+        response: Response
+    ):
+
+        require_origin(request)
+
+        identity = require_user(request)
+
+        revoke_all_sessions(
+            identity["user_id"],
+            db_path=db_path
+        )
+
+        clear_cookie(response)
+
+        return {"status": "all_sessions_revoked"}
+
+    register_login_routes(app, db_path, require_origin, secure_cookies, COOKIE_NAME)
+
+    from report_api import register_report_routes
+    register_report_routes(app, require_user, db_path)
+    from advisory_api import register_advisory_routes
+    register_advisory_routes(app, require_user, require_origin, db_path)
+
+    return app
+
+
+app = create_app()
+

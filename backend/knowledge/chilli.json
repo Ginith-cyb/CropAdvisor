@@ -1,0 +1,129 @@
+[
+  {
+    "id": "chilli_pest_001",
+    "crop_id": "chilli",
+    "aliases": {
+      "en": ["chilli", "chillies", "chili", "pepper", "milagai", "menasinakayi"],
+      "ta": ["மிளகாய்"],
+      "kn": ["ಮೆಣಸಿನಕಾಯಿ", "ಮೆಣಸು", "ಮೆಣಸಿನ"]
+    },
+    "category": "pest_control",
+    "symptom_groups": [
+      [
+        "thrips",
+        "upward curl",
+        "upward curling",
+        "leaf curl",
+        "curled leaves",
+        "silvery streaks",
+        "crinkled leaves",
+        "இலை சுருட்டல்",
+        "மேல்நோக்கி சுருட்டல்",
+        "இலைப்பேன்",
+        "ಎಲೆ ಸುರುಳಿ",
+        "ನುಸಿ",
+        "ಥ್ರಿಪ್ಸ್"
+      ],
+      [
+        "mites",
+        "downward curl",
+        "bud drop",
+        "flower bud drop",
+        "கீழ்நோக்கி சுருட்டல்",
+        "மொட்டு உதிர்தல்",
+        "ಕೆಳಮುಖ ಸುರುಳಿ",
+        "ಮೊಗ್ಗು ಉದುರುವಿಕೆ"
+      ]
+    ],
+    "symptoms": [
+      "upward curling and crinkling of tender leaves",
+      "silvery or yellowish streaks on leaves",
+      "brittle buds and flower bud drop"
+    ],
+    "possible_causes": [
+      "Chilli thrips (Scirtothrips dorsalis / Thrips parvispinus)",
+      "Broad mite or sucking pest complex"
+    ],
+    "verified_facts": [
+      "Thrips lacerate tender chilli leaves and cause upward curling and silvery streaks.",
+      "Growing barrier or shade crops such as agathi or maize helps regulate thrips movement.",
+      "Mixed cropping chilli with onion or planting after sorghum increases thrips risk."
+    ],
+    "recommended_actions": [
+      "Inspect tender leaves and flower buds with a hand lens for tiny thrips or mites.",
+      "Check whether leaf margins curl upward (often thrips) or downward (often mites).",
+      "Avoid planting chilli next to onion or immediately after sorghum.",
+      "Consult your local KVK or extension officer for threshold-based IPM or approved control options."
+    ],
+    "precautions": [
+      "Do not confuse thrips/mite damage with viral leaf curl without inspection.",
+      "Do not invent pesticide products or application rates."
+    ],
+    "region": "India - general guidance",
+    "source_name": "Tamil Nadu Agricultural University",
+    "source_url": "https://agritech.tnau.ac.in/crop_protection/chilli_pests_diseases.html",
+    "source_attribution": "TNAU Agritech Portal - Pests and Diseases of Chillies",
+    "review_status": "source_checked_expert_review_pending",
+    "last_verified": "2026-12-18"
+  },
+  {
+    "id": "chilli_disease_001",
+    "crop_id": "chilli",
+    "aliases": {
+      "en": ["chilli", "chillies", "chili", "pepper", "milagai", "menasinakayi"],
+      "ta": ["மிளகாய்"],
+      "kn": ["ಮೆಣಸಿನಕಾಯಿ", "ಮೆಣಸು", "ಮೆಣಸಿನ"]
+    },
+    "category": "crop_disease",
+    "symptom_groups": [
+      [
+        "leaf curl virus",
+        "inward curling",
+        "puckering",
+        "stunted",
+        "bushy",
+        "short internodes",
+        "வைரஸ்",
+        "புதர் போல்",
+        "குட்டை",
+        "ನಂಜಾಣು",
+        "ಪೊದೆ",
+        "ಕುಂಠಿತ"
+      ],
+      [
+        "whitefly",
+        "whiteflies",
+        "வெள்ளை ஈ",
+        "ಬಿಳಿ ನೊಣ"
+      ]
+    ],
+    "symptoms": [
+      "severe inward curling and puckering of leaves",
+      "stunted, bushy appearance with shortened internodes",
+      "reduced flowering and bud drop"
+    ],
+    "possible_causes": [
+      "Chilli leaf curl virus transmitted by whiteflies (Bemisia tabaci)"
+    ],
+    "verified_facts": [
+      "Chilli leaf curl virus is transmitted persistently by whiteflies.",
+      "Uprooting severely virus-infected plants early reduces secondary spread in the field.",
+      "Yellow sticky traps help monitor whitefly vector pressure."
+    ],
+    "recommended_actions": [
+      "Inspect leaf undersides for whiteflies and check plants for stunted bushy growth.",
+      "Uproot and safely destroy isolated, severely infected plants early.",
+      "Use yellow sticky traps to monitor whiteflies and consult local KVK advisories for vector management."
+    ],
+    "precautions": [
+      "Fungicides do not cure viral infections.",
+      "Do not invent chemical names or dosages."
+    ],
+    "region": "India - general guidance",
+    "source_name": "Tamil Nadu Agricultural University",
+    "source_url": "https://agritech.tnau.ac.in/crop_protection/chilli_pests_diseases.html",
+    "source_attribution": "TNAU Agritech Portal - Pests and Diseases of Chillies",
+    "review_status": "source_checked_expert_review_pending",
+    "last_verified": "2026-12-18"
+  }
+]

@@ -1,0 +1,96 @@
+[
+  {
+    "id": "groundnut_disease_001",
+    "crop_id": "groundnut",
+    "aliases": {
+      "en": ["groundnut", "peanut", "nilakkadala", "verkadalai", "shenga", "nelagadale"],
+      "ta": ["நிலக்கடலை", "வேர்க்கடலை", "கடலை"],
+      "kn": ["ಶೇಂಗಾ", "ನೆಲಗಡಲೆ", "ಕಡಲೆಕಾಯಿ"]
+    },
+    "category": "crop_disease",
+    "symptom_groups": [
+      [
+        "tikka",
+        "leaf spot",
+        "leaf spots",
+        "yellow halo",
+        "dark brown spots",
+        "black spots",
+        "defoliation",
+        "டிக்கா",
+        "இலை புள்ளி",
+        "மஞ்சள் வளையம்",
+        "ಟಿಕ್ಕಾ",
+        "ಎಲೆ ಚುಕ್ಕೆ",
+        "ಕಪ್ಪು ಚುಕ್ಕೆ"
+      ]
+    ],
+    "symptoms": [
+      "dark brown leaf spots with yellow halo (early leaf spot)",
+      "darker coalescing black spots causing premature leaf drop (late leaf spot)"
+    ],
+    "possible_causes": [
+      "Tikka early leaf spot (Cercospora arachidicola)",
+      "Tikka late leaf spot (Cercosporidium personatum)"
+    ],
+    "verified_facts": [
+      "Early tikka spots show dark brown lesions with a yellow halo on upper leaf surfaces.",
+      "Late tikka spots are darker and cause premature defoliation if unmanaged.",
+      "Removing infected crop debris and crop rotation reduce primary inoculum carryover."
+    ],
+    "recommended_actions": [
+      "Inspect lower and upper leaves for brown spots with yellow halos or dark coalescing patches.",
+      "Remove infected plant debris after harvest and rotate groundnut with non-host crops.",
+      "Consult a local agricultural extension officer or KVK before applying recommended fungicides."
+    ],
+    "precautions": [
+      "Confirm leaf spot symptoms before spraying.",
+      "Do not invent fungicide names or application rates."
+    ],
+    "region": "India - general guidance",
+    "source_name": "Tamil Nadu Agricultural University",
+    "source_url": "https://agritech.tnau.ac.in/crop_protection/groundnut_pests_diseases.html",
+    "source_attribution": "TNAU Agritech Portal - Pests and Diseases of Groundnut",
+    "review_status": "source_checked_expert_review_pending",
+    "last_verified": "2026-12-18"
+  },
+  {
+    "id": "groundnut_yield_001",
+    "crop_id": "groundnut",
+    "aliases": {
+      "en": ["groundnut", "peanut", "nilakkadala", "verkadalai", "shenga", "nelagadale"],
+      "ta": ["நிலக்கடலை", "வேர்க்கடலை", "கடலை"],
+      "kn": ["ಶೇಂಗಾ", "ನೆಲಗಡಲೆ", "ಕಡಲೆಕಾಯಿ"]
+    },
+    "category": "crop_yield",
+    "symptoms": [
+      "poor pod filling",
+      "empty pods",
+      "hard soil during pegging"
+    ],
+    "possible_causes": [
+      "Hard topsoil preventing peg penetration",
+      "Calcium deficiency or moisture stress during pegging and pod filling"
+    ],
+    "verified_facts": [
+      "Groundnut prefers loose, well-drained sandy loam or red soils for peg penetration.",
+      "Moisture stress or soil crusting during pegging reduces pod formation.",
+      "Gypsum and balanced nutrition support proper pod filling when guided by local soil conditions."
+    ],
+    "recommended_actions": [
+      "Check topsoil looseness and moisture around the root zone during pegging.",
+      "Avoid soil disturbance that damages developing pegs after flowering.",
+      "Consult local extension guidance or soil test reports regarding gypsum or micronutrients."
+    ],
+    "precautions": [
+      "Do not apply fertilizer or gypsum quantities without checking soil status.",
+      "Inspect roots for white grub or collar rot before blaming yield solely on soil."
+    ],
+    "region": "India - general guidance",
+    "source_name": "Tamil Nadu Agricultural University",
+    "source_url": "https://agritech.tnau.ac.in/agriculture/crop_production_varieties.html",
+    "source_attribution": "TNAU Agritech Portal - Crop Production",
+    "review_status": "source_checked_expert_review_pending",
+    "last_verified": "2026-12-18"
+  }
+]

@@ -1,0 +1,109 @@
+﻿[
+  {
+    "id": "tomato_symptom_001",
+    "crop_id": "tomato",
+    "aliases": {
+      "en": ["tomato", "tomatoes", "thakkali"],
+      "ta": ["தக்காளி"],
+      "kn": ["ಟೊಮೇಟೊ", "ಟೊಮ್ಯಾಟೊ"]
+    },
+    "category": "crop_symptom",
+    "symptoms": [
+      "yellow leaves",
+      "leaf discoloration",
+      "yellowing of older leaves"
+    ],
+    "possible_causes": [
+      "Nutrient imbalance",
+      "Natural ageing of shaded lower leaves",
+      "Plant disease"
+    ],
+    "verified_facts": [
+      "Leaf yellowing can have multiple causes.",
+      "Nutrient deficiencies may produce different yellowing patterns.",
+      "Yellowing accompanied by spots or wilting may indicate disease."
+    ],
+    "recommended_actions": [
+      "Identify whether older or newer leaves are affected first.",
+      "Inspect leaves for spots and plants for wilting.",
+      "Check soil moisture and drainage before changing irrigation.",
+      "Consider soil or plant tissue testing if nutrient deficiency is suspected."
+    ],
+    "precautions": [
+      "Do not diagnose a disease from yellowing alone.",
+      "Do not recommend fertilizer without sufficient evidence.",
+      "Avoid unnecessary pesticide application.",
+      "Seek local agricultural extension advice if symptoms spread rapidly."
+    ],
+    "region": "General diagnostic guidance; Indian field applicability requires review",
+    "source_name": "Mississippi State University Extension",
+    "source_url": "https://extension.msstate.edu/publications/tomato-troubles-common-problems-tomatoes",
+    "source_attribution": "Mississippi State University Extension - Tomato Troubles",
+    "review_status": "source_checked_expert_review_pending",
+    "last_verified": "2026-12-16"
+  },
+  {
+    "id": "tomato_disease_001",
+    "crop_id": "tomato",
+    "aliases": {
+      "en": ["tomato", "tomatoes", "thakkali"],
+      "ta": ["தக்காளி"],
+      "kn": ["ಟೊಮೇಟೊ", "ಟೊಮ್ಯಾಟೊ"]
+    },
+    "category": "crop_disease",
+    "symptom_groups": [
+      [
+        "blight",
+        "dark spots",
+        "brown spots",
+        "concentric rings",
+        "leaf spots",
+        "கரும்புள்ளி",
+        "பழுப்பு புள்ளிகள்",
+        "இலை கருகல்",
+        "ಕಂದು ಚುಕ್ಕೆಗಳು",
+        "ಎಲೆ ಕೊಳೆತ",
+        "ಎಲೆ ಚುಕ್ಕೆ"
+      ],
+      [
+        "water-soaked lesions",
+        "white growth",
+        "fungal growth",
+        "rotting leaves",
+        "வெள்ளை பூஞ்சை",
+        "ಬಿಳಿ ಶಿಲೀಂಧ್ರ"
+      ]
+    ],
+    "symptoms": [
+      "dark brown concentric ring spots on older leaves",
+      "water-soaked dark lesions on leaves and stems",
+      "white fungal growth under humid conditions"
+    ],
+    "possible_causes": [
+      "Early blight (Alternaria solani)",
+      "Late blight (Phytophthora infestans) favored by high humidity"
+    ],
+    "verified_facts": [
+      "Early blight typically shows dark brown concentric ring spots on older leaves.",
+      "Late blight produces water-soaked dark lesions that spread rapidly in humid weather.",
+      "Overhead irrigation and poor air circulation increase foliar blight risk."
+    ],
+    "recommended_actions": [
+      "Inspect lower and upper leaves for concentric ring spots or water-soaked lesions.",
+      "Improve plant spacing and air circulation, and prefer drip over overhead irrigation.",
+      "Remove severely affected lower leaves and rotate out of solanaceous crops next season.",
+      "Consult a local KVK or agricultural officer before applying contact or systemic fungicides."
+    ],
+    "precautions": [
+      "Do not confuse nutrient yellowing with fungal blight without inspecting lesions.",
+      "Do not invent fungicide brands or spray concentrations.",
+      "Seek urgent local extension guidance if water-soaked lesions spread rapidly during humid weather."
+    ],
+    "region": "India - general guidance",
+    "source_name": "Tamil Nadu Agricultural University",
+    "source_url": "https://agritech.tnau.ac.in/crop_protection/tomato_pests.html",
+    "source_attribution": "TNAU Agritech Portal",
+    "review_status": "source_checked_expert_review_pending",
+    "last_verified": "2026-12-18"
+  }
+]

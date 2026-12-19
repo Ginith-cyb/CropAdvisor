@@ -1,0 +1,74 @@
+﻿[
+  {
+    "id": "brinjal_pest_001",
+    "crop_id": "brinjal",
+    "aliases": {
+      "en": ["brinjal", "eggplant", "aubergine", "kathirikkai", "badanekayi"],
+      "ta": ["கத்தரிக்காய்", "கத்தரி"],
+      "kn": ["ಬದನೆಕಾಯಿ", "ಬದನೆ"]
+    },
+    "category": "pest_control",
+    "symptom_groups": [
+      [
+        "holes in fruits",
+        "fruit holes",
+        "holes in the fruits",
+        "hole in fruit",
+        "borer hole",
+        "காய்களில் துளைகள்",
+        "காய்களில் ஓட்டை",
+        "ಕಾಯಿಗಳಲ್ಲಿ ರಂಧ್ರಗಳು"
+      ],
+      [
+        "damaged shoots",
+        "wilting shoots",
+        "wilting tender shoots",
+        "shoot wilting",
+        "drooping shoots",
+        "தளிர்கள் சேதம்",
+        "தளிர்கள் வாடல்",
+        "ಚಿಗುರುಗಳ ಹಾನಿ",
+        "ಚಿಗುರು ಬಾಡುವಿಕೆ"
+      ],
+      [
+        "caterpillars inside fruits",
+        "worms inside fruits",
+        "larvae inside fruits",
+        "insect waste around fruit holes",
+        "காய்களில் புழுக்கள்",
+        "ಕಾಯಿಗಳಲ್ಲಿ ಹುಳುಗಳು"
+      ]
+    ],
+    "symptoms": [
+      "wilting tender shoots",
+      "holes in fruits",
+      "caterpillars inside fruits",
+      "insect waste around fruit holes"
+    ],
+    "possible_causes": [
+      "Brinjal shoot and fruit borer infestation"
+    ],
+    "verified_facts": [
+      "Shoot and fruit borer larvae can damage tender shoots and developing fruits.",
+      "Damaged fruits may contain larvae and insect waste.",
+      "Pheromone traps can form part of integrated pest management."
+    ],
+    "recommended_actions": [
+      "Inspect affected shoots and fruits for signs of larvae.",
+      "Remove confirmed borer-infested shoots and fruits.",
+      "Consider suitable pest-specific pheromone traps with local agricultural guidance."
+    ],
+    "precautions": [
+      "Do not assume all insect damage is caused by fruit borer.",
+      "Confirm pest identity before recommending treatment.",
+      "Do not invent pesticide names or application dosages.",
+      "Seek local agricultural extension guidance for severe infestations."
+    ],
+    "region": "India - general guidance",
+    "source_name": "Tamil Nadu Agricultural University",
+    "source_url": "https://agritech.tnau.ac.in/ta/aas/brinjal_ex.html",
+    "source_attribution": "TNAU Agritech Portal",
+    "review_status": "source_checked_expert_review_pending",
+    "last_verified": "2026-12-16"
+  }
+]
