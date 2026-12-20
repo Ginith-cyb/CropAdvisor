@@ -1,12 +1,17 @@
 import os
+import asyncio
 
 from contextlib import asynccontextmanager
+
+from environment_config import load_backend_environment
+
+load_backend_environment()
 
 from fastapi import FastAPI, Request, Response, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from starlette.responses import JSONResponse
-from security_middleware import SecurityMiddleware, RateLimits, validate_production_config
+from security_middleware import SecurityMiddleware, RateLimits, resolve_cookie_config
 
 from database import initialize_database
 from auth_login import initialize_login_challenges, register_login_routes
@@ -16,7 +21,8 @@ from session_repository import (
     validate_session,
     revoke_session,
     revoke_all_sessions,
-    cleanup_sessions
+    cleanup_sessions,
+    maintain_sessions
 )
 
 COOKIE_NAME = "cropadvisor_session"
@@ -26,7 +32,7 @@ def create_app(
     *,
     db_path=None,
     frontend_origin=None,
-    secure_cookies=True
+    secure_cookies=None
 ):
 
     origin = frontend_origin or os.environ.get(
@@ -34,7 +40,7 @@ def create_app(
         "http://localhost:5173"
     )
 
-    validate_production_config(origin, secure_cookies)
+    secure_cookies, cookie_samesite = resolve_cookie_config(origin, secure_cookies)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -46,7 +52,17 @@ def create_app(
         cleanup_sessions(db_path=db_path)
         initialize_login_challenges(db_path)
 
-        yield
+        stop_event = asyncio.Event()
+
+        maintenance = asyncio.create_task(
+            maintain_sessions(stop_event, db_path=db_path)
+        )
+
+        try:
+            yield
+        finally:
+            stop_event.set()
+            await maintenance
 
     app = FastAPI(
         title="CropAdvisor API",
@@ -103,7 +119,7 @@ def create_app(
             path="/",
             httponly=True,
             secure=secure_cookies,
-            samesite="lax"
+            samesite=cookie_samesite
         )
 
         response.headers["Cache-Control"] = "no-store"
@@ -168,7 +184,7 @@ def create_app(
 
         return {"status": "all_sessions_revoked"}
 
-    register_login_routes(app, db_path, require_origin, secure_cookies, COOKIE_NAME)
+    register_login_routes(app, db_path, require_origin, secure_cookies, COOKIE_NAME, cookie_samesite=cookie_samesite)
 
     from report_api import register_report_routes
     register_report_routes(app, require_user, db_path)

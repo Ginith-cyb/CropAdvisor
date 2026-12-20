@@ -1,5 +1,6 @@
 import os
 from functools import partial
+from threading import local
 
 from google.oauth2 import id_token
 from google.auth.transport.requests import Request
@@ -9,6 +10,20 @@ from google.auth.exceptions import (
 )
 
 from chat_repository import get_or_create_user
+
+
+_transport_local = local()
+
+
+def get_google_request():
+    request = getattr(_transport_local, "request", None)
+
+    if request is None:
+        request = Request()
+        _transport_local.request = request
+
+    return request
+
 
 
 class AuthenticationError(Exception):
@@ -46,7 +61,7 @@ def verify_google_token(token, *, expected_nonce=None):
 
         claims = id_token.verify_oauth2_token(
             token,
-            partial(Request(), timeout=10),
+            partial(get_google_request(), timeout=10),
             audience=client_id
         )
 
@@ -99,6 +114,7 @@ def authenticate_google_user(token, *, db_path=None):
         identity["google_sub"],
         identity["name"],
         identity["email"],
+        replace_email=True,
         db_path=db_path
     )
 

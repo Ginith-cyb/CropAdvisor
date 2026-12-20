@@ -14,25 +14,80 @@ BODY_TIMEOUT = 10
 
 
 class RateLimits:
+    GROUPS = (
+        "login", "advice", "report",
+        "weather", "general"
+    )
+
     def __init__(self, max_keys=4096, clock=time.monotonic):
         self.max_keys = max_keys
         self.clock = clock
         self.lock = Lock()
         self.buckets = {}
+        self.overflow_buckets = {}
+
+    @staticmethod
+    def remove_expired(buckets, now):
+        expired = [
+            key for key, (end, _) in buckets.items()
+            if end <= now
+        ]
+
+        for key in expired:
+            del buckets[key]
+
+    @staticmethod
+    def consume(buckets, key, maximum, window, now):
+        end, count = buckets.get(
+            key, (now + window, 0)
+        )
+
+        if count >= maximum:
+            return max(1, math.ceil(end - now))
+
+        buckets[key] = (end, count + 1)
+        return 0
 
     def take(self, key, maximum, window=60):
-        now = self.clock()
+
         with self.lock:
-            expired = [k for k, (end, _) in self.buckets.items() if end <= now]
-            for k in expired:
-                del self.buckets[k]
-            end, count = self.buckets.get(key, (now + window, 0))
-            if key not in self.buckets and len(self.buckets) >= self.max_keys:
+            now = self.clock()
+
+            self.remove_expired(self.buckets, now)
+            self.remove_expired(self.overflow_buckets, now)
+
+            if (
+                key in self.buckets
+                or len(self.buckets) < self.max_keys
+            ):
+                return self.consume(
+                    self.buckets, key,
+                    maximum, window, now
+                )
+
+            # Only recognized production request classes
+            # can receive bounded overflow capacity.
+            if (
+                not isinstance(key, tuple)
+                or len(key) != 3
+                or key[0] not in ("peer", "owner")
+                or key[2] not in self.GROUPS
+            ):
                 return window
-            if count >= maximum:
-                return max(1, math.ceil(end - now))
-            self.buckets[key] = (end, count + 1)
-            return 0
+
+            overflow_key = (key[0], key[2])
+
+            overflow_maximum = max(
+                1, min(10, maximum // 4)
+            )
+
+            return self.consume(
+                self.overflow_buckets,
+                overflow_key,
+                overflow_maximum,
+                window,
+                now
+            )
 
 
 def bucket_for(method, path):
@@ -53,6 +108,73 @@ def limit_owner(request, owner):
     if retry:
         raise HTTPException(429, 'Too many requests; try again later',
                             headers={'Retry-After': str(retry)})
+
+
+
+def resolve_cookie_config(origin, secure_cookies=None):
+    mode = os.environ.get(
+        "CROPADVISOR_ENV", "development"
+    ).strip().lower()
+
+    if mode not in ("development", "production"):
+        raise RuntimeError("Invalid CROPADVISOR_ENV")
+
+    parsed = urlsplit(origin)
+
+    if (
+        parsed.scheme not in ("http", "https")
+        or not parsed.hostname
+        or "*" in parsed.netloc
+        or parsed.username
+        or parsed.password
+        or parsed.path
+        or parsed.query
+        or parsed.fragment
+        or any(c.isspace() for c in origin)
+    ):
+        raise RuntimeError("Invalid frontend origin")
+
+    try:
+        parsed.port
+    except ValueError as error:
+        raise RuntimeError("Invalid frontend port") from error
+
+    local_http = (
+        parsed.scheme == "http"
+        and parsed.hostname in (
+            "localhost", "127.0.0.1", "::1"
+        )
+    )
+
+    if secure_cookies is None:
+        setting = os.environ.get(
+            "CROPADVISOR_COOKIE_SECURE", "auto"
+        ).strip().lower()
+
+        if setting not in ("auto", "true", "false"):
+            raise RuntimeError("Invalid cookie security setting")
+
+        if mode == "development" and parsed.scheme == "http" and not local_http:
+            raise RuntimeError("Non-local frontend requires HTTPS")
+
+        if setting == "auto":
+            secure_cookies = mode == "production" or not local_http
+        else:
+            secure_cookies = setting == "true"
+
+        if not secure_cookies and not local_http:
+            raise RuntimeError("Insecure cookies restricted to local development")
+
+    same_site = os.environ.get(
+        "CROPADVISOR_COOKIE_SAMESITE", "lax"
+    ).strip().lower()
+
+    if same_site not in ("lax", "strict"):
+        raise RuntimeError("Unsupported SameSite configuration")
+
+    validate_production_config(origin, secure_cookies)
+
+    return secure_cookies, same_site
 
 
 def validate_production_config(origin, secure_cookies):

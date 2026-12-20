@@ -87,6 +87,7 @@ def main(argv=None):
     for key in ("GEMINI_API_KEY", "GOOGLE_CLIENT_ID"):
         clean_env.pop(key, None)
     clean_env["CROPADVISOR_ENV"] = "development"
+    clean_env["CROPADVISOR_DISABLE_DOTENV"] = "1"
 
     print(f"Running {len(selected)} offline regression test file(s)...")
     print(f"Excluded live external scripts ({len(LIVE_EXTERNAL_SCRIPTS)}): {', '.join(LIVE_EXTERNAL_SCRIPTS)}")

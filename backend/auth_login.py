@@ -49,7 +49,7 @@ def valid_challenge(value):
 
 def register_login_routes(
     app, db_path, require_origin,
-    secure_cookies, cookie_name
+    secure_cookies, cookie_name, *, cookie_samesite="lax"
 ):
 
     @app.post("/auth/challenge")
@@ -90,7 +90,7 @@ def register_login_routes(
             max_age=CHALLENGE_DURATION,
             httponly=True,
             secure=secure_cookies,
-            samesite="lax",
+            samesite=cookie_samesite,
             path="/auth"
         )
 
@@ -139,6 +139,7 @@ def register_login_routes(
             identity["google_sub"],
             identity["name"],
             identity["email"],
+            replace_email=True,
             db_path=db_path
         )
 
@@ -222,7 +223,7 @@ def register_login_routes(
             ),
             httponly=True,
             secure=secure_cookies,
-            samesite="lax",
+            samesite=cookie_samesite,
             path="/"
         )
 
@@ -230,7 +231,7 @@ def register_login_routes(
             CHALLENGE_COOKIE,
             httponly=True,
             secure=secure_cookies,
-            samesite="lax",
+            samesite=cookie_samesite,
             path="/auth"
         )
 

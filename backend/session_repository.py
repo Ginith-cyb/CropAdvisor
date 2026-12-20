@@ -1,4 +1,9 @@
-﻿from database import get_connection
+import asyncio
+import logging
+import sqlite3
+
+from starlette.concurrency import run_in_threadpool
+from database import get_connection
 
 SESSION_DURATION_SECONDS = 7 * 24 * 60 * 60
 
@@ -177,3 +182,27 @@ def cleanup_sessions(*, db_path=None):
         """, (now,))
 
         return cursor.rowcount
+
+
+async def maintain_sessions(
+    stop_event, *, db_path=None, interval=900
+):
+    if interval <= 0:
+        raise ValueError("Invalid cleanup interval")
+
+    while not stop_event.is_set():
+        try:
+            await asyncio.wait_for(
+                stop_event.wait(), timeout=interval
+            )
+            break
+
+        except TimeoutError:
+            try:
+                await run_in_threadpool(
+                    cleanup_sessions, db_path=db_path
+                )
+            except sqlite3.Error:
+                logging.getLogger(__name__).warning(
+                    "Periodic session cleanup unavailable"
+                )

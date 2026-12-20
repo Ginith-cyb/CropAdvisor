@@ -1,9 +1,9 @@
-﻿from uuid import uuid4
+from uuid import uuid4
 from database import get_connection
 
 
 def get_or_create_user(
-    google_sub, name=None, email=None, *, db_path=None
+    google_sub, name=None, email=None, *, db_path=None, replace_email=False
 ):
     if not isinstance(google_sub, str) or not google_sub.strip():
         raise ValueError("Invalid Google subject")
@@ -17,8 +17,10 @@ def get_or_create_user(
             VALUES (?, ?, ?, ?)
             ON CONFLICT(google_sub) DO UPDATE SET
                 name = COALESCE(excluded.name, users.name),
-                email = COALESCE(excluded.email, users.email)
-        """, (str(uuid4()), google_sub, name, email))
+                email = CASE WHEN ? THEN excluded.email
+                         ELSE COALESCE(excluded.email, users.email)
+                    END
+        """, (str(uuid4()), google_sub, name, email, int(replace_email)))
 
         user = connection.execute("""
             SELECT * FROM users
