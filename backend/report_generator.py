@@ -140,33 +140,91 @@ def generate_english_report(
 
     try:
 
-        response = request_gemini(
-            MODEL, payload, attempts,
-            timeout_seconds=15.0,
-            retry_budget_seconds=32.0
-        )
+        usage = {}
 
+        for translation_attempt in range(2):
 
-        data = response.json()
+            if translation_attempt == 0:
 
-        candidate = data["candidates"][0]
+                response = request_gemini(
+                    MODEL, payload, attempts,
+                    timeout_seconds=15.0,
+                    retry_budget_seconds=32.0
+                )
 
-        if candidate.get("finishReason") != "STOP":
-            raise ValueError("Incomplete report")
+            else:
 
-        text = "".join(
-            part.get("text", "")
-            for part in candidate["content"]["parts"]
-            if not part.get("thought", False)
-        )
+                remaining = 32.0 - (
+                    time.perf_counter() - start
+                )
 
-        report = AgriculturalReport.model_validate(
-            strict_object(text, required=SCHEMA["required"], allowed=SCHEMA["properties"])
-        )
+                if remaining < 3:
+                    raise ValueError(
+                        "Translation retry budget exhausted"
+                    )
 
-        report_data = report.model_dump()
+                payload["systemInstruction"] = {
+                    "parts": [{
+                        "text": PROMPT + (
+                            "\\nCorrection: Write every report field "
+                            "in clear English using Latin script. "
+                            "Preserve all warnings and uncertainty. "
+                            "Do not add new recommendations."
+                        )
+                    }]
+                }
 
-        if not validate_latin_script(report_data):
+                response = request_gemini(
+                    MODEL, payload, attempts,
+                    timeout_seconds=min(15.0, remaining),
+                    retry_budget_seconds=remaining,
+                    max_attempts=1
+                )
+
+            data = response.json()
+
+            current_usage = data.get("usageMetadata", {})
+
+            if translation_attempt == 0:
+                usage = current_usage
+
+            else:
+                usage = {
+                    key: usage[key] + current_usage[key]
+                    for key in (
+                        "promptTokenCount",
+                        "candidatesTokenCount",
+                        "totalTokenCount"
+                    )
+                    if type(usage.get(key)) is int
+                    and type(current_usage.get(key)) is int
+                }
+
+            candidate = data["candidates"][0]
+
+            if candidate.get("finishReason") != "STOP":
+                raise ValueError("Incomplete report")
+
+            text = "".join(
+                part.get("text", "")
+                for part in candidate["content"]["parts"]
+                if not part.get("thought", False)
+            )
+
+            report = AgriculturalReport.model_validate(
+                strict_object(
+                    text,
+                    required=SCHEMA["required"],
+                    allowed=SCHEMA["properties"]
+                )
+            )
+
+            report_data = report.model_dump()
+
+            if validate_latin_script(report_data):
+                break
+
+        else:
             raise ValueError("Non-Latin report content")
 
         for value in report_data.values():
@@ -179,7 +237,8 @@ def generate_english_report(
             "original_language": language,
             "report_language": "en",
             "http_attempts": attempts,
-            "usage": data.get("usageMetadata", {}),
+            "usage": usage,
+            "translation_retries": translation_attempt,
             "latency_seconds": round(
                 time.perf_counter() - start, 3
             )

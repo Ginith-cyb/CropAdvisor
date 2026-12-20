@@ -55,7 +55,7 @@ class SourceReference(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     source_name: str = Field(min_length=1, max_length=200)
-    source_url: HttpUrl
+    source_url: Optional[HttpUrl] = None
     review_status: Optional[str] = Field(
         default=None, max_length=200
     )
@@ -146,14 +146,28 @@ def source_lines(sources=None):
     for item in sources:
 
         source = SourceReference.model_validate(item)
-        url = str(source.source_url)
+        url = (
+            str(source.source_url)
+            if source.source_url is not None
+            else None
+        )
 
-        if url in seen:
+        key = (
+            ("url", url)
+            if url
+            else ("name", source.source_name.casefold())
+        )
+
+        if key in seen:
             continue
 
-        seen.add(url)
+        seen.add(key)
 
-        description = f"{source.source_name} - {url}"
+        description = (
+            f"{source.source_name} - {url}"
+            if url
+            else f"{source.source_name} | Link not provided"
+        )
 
         if source.review_status:
             description += (

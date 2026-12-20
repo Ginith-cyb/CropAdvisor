@@ -45,6 +45,8 @@ def initialize_database(db_path=None):
     with get_connection(db_path) as connection:
 
         connection.executescript("""
+            BEGIN IMMEDIATE;
+
             CREATE TABLE IF NOT EXISTS users (
                 user_id TEXT PRIMARY KEY,
                 google_sub TEXT NOT NULL UNIQUE,
@@ -146,4 +148,76 @@ def initialize_database(db_path=None):
 
             CREATE INDEX IF NOT EXISTS idx_conversation_memory_conv
             ON conversation_memory(conversation_id, created_at, memory_id);
+
+            CREATE TABLE IF NOT EXISTS reports (
+                message_id INTEGER PRIMARY KEY,
+                original_language TEXT NOT NULL
+                    CHECK(original_language IN ('en','ta','kn')),
+                report_json TEXT NOT NULL,
+                weather_json TEXT,
+                sources_json TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(message_id)
+                    REFERENCES messages(message_id)
+                    ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS sessions (
+
+                session_id TEXT PRIMARY KEY,
+
+                user_id TEXT NOT NULL,
+
+                token_hash TEXT NOT NULL UNIQUE
+                    CHECK(length(token_hash) = 64),
+
+                created_at INTEGER NOT NULL,
+
+                expires_at INTEGER NOT NULL
+                    CHECK(expires_at > created_at),
+
+                revoked_at INTEGER,
+
+                FOREIGN KEY (user_id)
+                    REFERENCES users(user_id)
+                    ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_sessions_user
+            ON sessions(user_id);
+
+            CREATE INDEX IF NOT EXISTS idx_sessions_expiry
+            ON sessions(expires_at);
+
+            CREATE TABLE IF NOT EXISTS login_challenges (
+                nonce_hash TEXT PRIMARY KEY,
+                binding_hash TEXT NOT NULL,
+                expires_at INTEGER NOT NULL
+            );
+
+            COMMIT;
         """)
+
+
+def is_database_busy(error):
+    error_code = getattr(error, "sqlite_errorcode", None)
+
+    if isinstance(error_code, int):
+        return (error_code & 0xFF) in (
+            sqlite3.SQLITE_BUSY,
+            sqlite3.SQLITE_LOCKED
+        )
+
+    message = str(error).strip().lower()
+
+    return (
+        message in (
+            "database is locked",
+            "database locked",
+            "database is busy",
+            "database table is locked",
+            "database schema is locked"
+        )
+        or message.startswith("database table is locked:")
+        or message.startswith("database schema is locked:")
+    )

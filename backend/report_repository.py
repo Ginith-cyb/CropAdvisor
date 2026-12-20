@@ -1,4 +1,4 @@
-﻿import json
+import json
 
 from database import get_connection
 from report_schema import AgriculturalReport
@@ -6,23 +6,8 @@ from report_context import WeatherSnapshot, SourceReference
 
 
 def initialize_report_storage(db_path=None):
-
-    with get_connection(db_path) as conn:
-
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS reports (
-                message_id INTEGER PRIMARY KEY,
-                original_language TEXT NOT NULL
-                    CHECK(original_language IN ('en','ta','kn')),
-                report_json TEXT NOT NULL,
-                weather_json TEXT,
-                sources_json TEXT NOT NULL,
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY(message_id)
-                    REFERENCES messages(message_id)
-                    ON DELETE CASCADE
-            )
-        """)
+    from database import initialize_database
+    return initialize_database(db_path)
 
 
 def save_report(

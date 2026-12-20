@@ -1,5 +1,5 @@
 """Authenticated HTTP interface for CropAdvisor's existing services."""
-import sqlite3
+import json
 from typing import Annotated, Literal
 from fastapi import Depends, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -74,12 +74,49 @@ def register_advisory_routes(app, require_user, require_origin, db_path=None):
         return HTTPException(404, 'Resource not found', headers={'Cache-Control':'no-store'})
 
     @app.get('/chats')
-    def chats(owner=Depends(authenticated)):
-        return {'conversations': list_conversations(owner, db_path=db_path)}
+    def chats(
+        cursor: Annotated[str | None, Query(max_length=512)] = None,
+        limit: Annotated[int, Query(ge=1, le=100)] = 50,
+        owner=Depends(authenticated)
+    ):
+        from chat_list_repository import list_chat_page
+
+        try:
+            return list_chat_page(
+                owner,
+                cursor=cursor,
+                limit=limit,
+                db_path=db_path
+            )
+
+        except ValueError:
+            raise HTTPException(
+                422, 'Invalid conversation cursor'
+            ) from None
 
     @app.post('/chats', status_code=201)
     def new_chat(body: NewChat, owner=Depends(mutation)):
         return create_conversation(owner, body.title, db_path=db_path)
+
+    @app.get('/chats/{conversation_id}')
+    def chat_details(
+        conversation_id: ChatID,
+        owner=Depends(authenticated)
+    ):
+        conversation = get_conversation(
+            owner, conversation_id, db_path=db_path
+        )
+
+        if conversation is None:
+            raise missing()
+
+        return {
+            key: conversation[key]
+            for key in (
+                'conversation_id', 'title',
+                'created_at', 'updated_at'
+            )
+        }
 
     @app.patch('/chats/{conversation_id}')
     def rename(conversation_id: ChatID, body: RenameChat, owner=Depends(mutation)):
@@ -108,6 +145,7 @@ def register_advisory_routes(app, require_user, require_origin, db_path=None):
                                 (conversation_id, owner)).fetchone():
                 raise missing()
             rows = conn.execute('''SELECT m.message_id,m.role,m.content,m.language,m.intent,m.created_at,
+                a.advice,a.follow_up_question,a.sources_json,
                 CASE WHEN a.assistant_message_id IS NULL THEN 0 ELSE 1 END AS report_eligible,
                 CASE WHEN r.message_id IS NULL THEN 0 ELSE 1 END AS report_ready
                 FROM messages m LEFT JOIN advisory_context a ON a.assistant_message_id=m.message_id
@@ -118,7 +156,83 @@ def register_advisory_routes(app, require_user, require_origin, db_path=None):
         for m in messages:
             m['report_eligible'] = bool(m['report_eligible'])
             m['report_ready'] = bool(m['report_ready'])
+            advice = m.pop('advice')
+            follow_up = m.pop('follow_up_question')
+            raw_sources = m.pop('sources_json')
+
+            if advice is not None:
+                metadata_valid = True
+
+                try:
+                    sources = json.loads(raw_sources)
+
+                    if not isinstance(sources, list):
+                        raise ValueError()
+
+                    if not all(
+                        isinstance(source, dict)
+                        for source in sources
+                    ):
+                        raise ValueError()
+
+                    allowed_fields = (
+                        'entry_id', 'source_name',
+                        'source_url', 'source_attribution',
+                        'review_status', 'last_verified'
+                    )
+
+                    sources = [
+                        {
+                            key: source[key]
+                            for key in allowed_fields
+                            if isinstance(source.get(key), str)
+                        }
+                        for source in sources
+                    ]
+
+                except (ValueError, TypeError):
+                    sources = []
+                    metadata_valid = False
+
+                m['answer'] = {
+                    'advice': advice,
+                    'follow_up_question': follow_up,
+                    'language': m['language'],
+                    'intent': m['intent'],
+                    'sources': sources
+                }
+
+                if not metadata_valid:
+                    m['source_metadata_unavailable'] = True
+
         return {'messages': messages, 'next_after': messages[-1]['message_id'] if len(rows)>limit else None}
+
+
+    @app.get('/chats/{conversation_id}/history')
+    def complete_history(
+        conversation_id: ChatID,
+        cursor: Annotated[str | None, Query(max_length=512)] = None,
+        limit: Annotated[int, Query(ge=1, le=100)] = 50,
+        owner=Depends(authenticated)
+    ):
+        from history_repository import get_history
+
+        try:
+            return get_history(
+                owner,
+                conversation_id,
+                cursor=cursor,
+                limit=limit,
+                db_path=db_path
+            )
+
+        except PermissionError:
+            raise missing() from None
+
+        except ValueError:
+            raise HTTPException(
+                422, 'Invalid history cursor'
+            ) from None
 
     @app.post('/chats/{conversation_id}/messages')
     def submit(conversation_id: ChatID, body: NewMessage, owner=Depends(mutation)):
@@ -132,8 +246,6 @@ def register_advisory_routes(app, require_user, require_origin, db_path=None):
             raise HTTPException(409, 'Conversation changed or request ID reused; reload before retrying') from None
         except ValueError:
             raise HTTPException(422, 'Invalid submission') from None
-        except sqlite3.OperationalError:
-            raise HTTPException(503, 'Service temporarily busy; please retry') from None
         # Never return the internal classifier result or model request metadata to clients.
         fields = ('status','response_kind','routing_status','weather_status','guidance_mode',
                   'replayed','temporary_failure','message_id','report_eligible',

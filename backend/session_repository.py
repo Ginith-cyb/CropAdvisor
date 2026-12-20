@@ -9,37 +9,8 @@ SESSION_DURATION_SECONDS = 7 * 24 * 60 * 60
 
 
 def initialize_sessions(db_path=None):
-
-    with get_connection(db_path) as connection:
-
-        connection.executescript("""
-            CREATE TABLE IF NOT EXISTS sessions (
-
-                session_id TEXT PRIMARY KEY,
-
-                user_id TEXT NOT NULL,
-
-                token_hash TEXT NOT NULL UNIQUE
-                    CHECK(length(token_hash) = 64),
-
-                created_at INTEGER NOT NULL,
-
-                expires_at INTEGER NOT NULL
-                    CHECK(expires_at > created_at),
-
-                revoked_at INTEGER,
-
-                FOREIGN KEY (user_id)
-                    REFERENCES users(user_id)
-                    ON DELETE CASCADE
-            );
-
-            CREATE INDEX IF NOT EXISTS idx_sessions_user
-            ON sessions(user_id);
-
-            CREATE INDEX IF NOT EXISTS idx_sessions_expiry
-            ON sessions(expires_at);
-        """)
+    from database import initialize_database
+    return initialize_database(db_path)
 
 
 import time

@@ -25,7 +25,28 @@ LANGUAGES = {
 }
 
 
-def render_pdf(report, original_language="en", *, weather=None, sources=None):
+
+def report_created_at(value=None):
+
+    if value is None:
+        return datetime.now(timezone.utc)
+
+    if isinstance(value, str):
+        value = datetime.fromisoformat(
+            value.replace("Z", "+00:00")
+        )
+
+    if not isinstance(value, datetime):
+        raise ValueError("Invalid report timestamp")
+
+    # SQLite CURRENT_TIMESTAMP stores UTC.
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+
+    return value.astimezone(timezone.utc)
+
+
+def render_pdf(report, original_language="en", *, weather=None, sources=None, created_at=None):
 
     report = AgriculturalReport.model_validate(report)
 
@@ -136,7 +157,7 @@ def render_pdf(report, original_language="en", *, weather=None, sources=None):
     ))
 
     story.append(paragraph(
-        "Generated: " + datetime.now(timezone.utc)
+        "Generated: " + report_created_at(created_at)
         .strftime("%d %B %Y, %H:%M UTC"),
         "meta"
     ))

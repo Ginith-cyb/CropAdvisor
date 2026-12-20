@@ -25,16 +25,8 @@ CHALLENGE_DURATION = 300
 
 
 def initialize_login_challenges(db_path=None):
-
-    with get_connection(db_path) as connection:
-
-        connection.execute("""
-            CREATE TABLE IF NOT EXISTS login_challenges (
-                nonce_hash TEXT PRIMARY KEY,
-                binding_hash TEXT NOT NULL,
-                expires_at INTEGER NOT NULL
-            )
-        """)
+    from database import initialize_database
+    return initialize_database(db_path)
 
 
 def valid_challenge(value):

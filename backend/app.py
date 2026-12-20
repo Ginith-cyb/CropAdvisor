@@ -1,4 +1,6 @@
 import os
+import sqlite3
+import logging
 import asyncio
 
 from contextlib import asynccontextmanager
@@ -13,11 +15,10 @@ from fastapi.exceptions import RequestValidationError
 from starlette.responses import JSONResponse
 from security_middleware import SecurityMiddleware, RateLimits, resolve_cookie_config
 
-from database import initialize_database
-from auth_login import initialize_login_challenges, register_login_routes
+from database import initialize_database, is_database_busy
+from auth_login import register_login_routes
 
 from session_repository import (
-    initialize_sessions,
     validate_session,
     revoke_session,
     revoke_all_sessions,
@@ -46,11 +47,7 @@ def create_app(
     async def lifespan(app):
 
         initialize_database(db_path)
-        from report_repository import initialize_report_storage
-        initialize_report_storage(db_path)
-        initialize_sessions(db_path)
         cleanup_sessions(db_path=db_path)
-        initialize_login_challenges(db_path)
 
         stop_event = asyncio.Event()
 
@@ -72,6 +69,30 @@ def create_app(
 
     app.state.security_limits = RateLimits()
     app.add_middleware(SecurityMiddleware, limits=app.state.security_limits)
+
+    @app.exception_handler(sqlite3.OperationalError)
+    async def database_error(request, error):
+
+        if is_database_busy(error):
+            return JSONResponse(
+                {"detail": "Service temporarily busy; please retry"},
+                status_code=503,
+                headers={
+                    "Retry-After": "2",
+                    "Cache-Control": "no-store"
+                }
+            )
+
+        logging.getLogger(__name__).error(
+            "Database operation failed; SQLite code=%s",
+            getattr(error, "sqlite_errorcode", None)
+        )
+
+        return JSONResponse(
+            {"detail": "Database operation failed"},
+            status_code=500,
+            headers={"Cache-Control": "no-store"}
+        )
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request, error):

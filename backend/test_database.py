@@ -1,4 +1,4 @@
-﻿import tempfile
+import tempfile
 from pathlib import Path
 from database import initialize_database, get_connection
 
@@ -33,7 +33,10 @@ with tempfile.TemporaryDirectory() as folder:
             "chat_turn_receipts",
             "conversation_memory",
             "conversations",
+            "login_challenges",
             "messages",
+            "reports",
+            "sessions",
             "users"
         ]
 
