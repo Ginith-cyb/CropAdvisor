@@ -29,6 +29,12 @@ class Location(Body):
     longitude: float = Field(ge=-180, le=180)
     confirmed: bool
 
+class SavedLocation(Location):
+    selection_token: str | None = Field(
+        default=None, max_length=2048
+    )
+
+
 class NewChat(Body):
     title: Title = 'New Chat'
 
@@ -59,6 +65,12 @@ NOTICES = {
 
 
 def register_advisory_routes(app, require_user, require_origin, db_path=None):
+
+    from location_repository import (
+        LocationTokens, get_location, save_location, clear_location
+    )
+
+    location_tokens = LocationTokens()
     def authenticated(request: Request, response: Response):
         response.headers['Cache-Control'] = 'private, no-store'
         owner = require_user(request)['user_id']
@@ -272,12 +284,117 @@ def register_advisory_routes(app, require_user, require_origin, db_path=None):
             out['speech_text'] = NOTICES.get(route, NOTICES['fallback_required'])[body.language]
         return out
 
+
+    @app.get('/chats/{conversation_id}/location')
+    def read_farm_location(
+        conversation_id: ChatID,
+        owner=Depends(authenticated)
+    ):
+
+        try:
+            return {
+                "location": get_location(
+                    owner, conversation_id, db_path=db_path
+                )
+            }
+
+        except PermissionError:
+            raise missing() from None
+
+    @app.patch('/chats/{conversation_id}/location')
+    def confirm_farm_location(
+        conversation_id: ChatID,
+        body: SavedLocation,
+        owner=Depends(mutation)
+    ):
+
+        try:
+
+            label = None
+
+            if body.selection_token is not None:
+
+                label = location_tokens.verify(
+                    owner,
+                    body.selection_token,
+                    body.latitude,
+                    body.longitude
+                )
+
+            location = save_location(
+                owner, conversation_id,
+                body.latitude, body.longitude,
+                confirmed=body.confirmed,
+                label=label,
+                db_path=db_path
+            )
+
+        except PermissionError:
+            raise missing() from None
+
+        except ValueError:
+            raise HTTPException(
+                422, "Invalid or unconfirmed farm location"
+            ) from None
+
+        GATEWAY.clear_owner(owner)
+
+        return {"location": location}
+
+    @app.delete('/chats/{conversation_id}/location')
+    def remove_farm_location(
+        conversation_id: ChatID,
+        owner=Depends(mutation)
+    ):
+
+        try:
+            clear_location(
+                owner, conversation_id, db_path=db_path
+            )
+
+        except PermissionError:
+            raise missing() from None
+
+        GATEWAY.clear_owner(owner)
+
+        return {"status": "cleared"}
+
+
+    @app.get('/knowledge')
+    def offline_knowledge(owner=Depends(authenticated)):
+
+        from knowledge_export import build_knowledge_bundle
+
+        try:
+            return build_knowledge_bundle()
+
+        except (OSError, ValueError, TypeError):
+
+            raise HTTPException(
+                503,
+                "Offline knowledge temporarily unavailable",
+                headers={"Cache-Control": "no-store"}
+            ) from None
+
     @app.get('/locations/search')
     def locations(q: Annotated[str, Query(min_length=2, max_length=120)],
                   language: Language='en', owner=Depends(authenticated)):
         if len(q.strip()) < 2:
             raise HTTPException(422, 'Invalid location search')
-        return search_locations(q, language)
+        result = search_locations(q, language)
+
+        for candidate in result.get("candidates", []):
+
+            try:
+                token = location_tokens.issue(owner, candidate)
+
+                if token is not None:
+                    candidate["selection_token"] = token
+
+            except (ValueError, TypeError, KeyError):
+                continue
+
+        return result
 
     @app.post('/weather')
     def weather(body: Location, owner=Depends(mutation)):

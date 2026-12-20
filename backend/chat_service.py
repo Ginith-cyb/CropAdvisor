@@ -69,6 +69,26 @@ def answer_chat_question(
     if selected_language is not None:
         prepared = {**prepared, "language": selected_language}
     routing_status = prepared["status"]
+
+    location_label = None
+
+    if location is None and routing_status == "weather_required":
+
+        from location_repository import get_location
+
+        saved_location = get_location(
+            user_id, conversation_id, db_path=db_path
+        )
+
+        if saved_location is not None:
+
+            location = {
+                "latitude": saved_location["latitude"],
+                "longitude": saved_location["longitude"],
+                "confirmed": True
+            }
+
+            location_label = saved_location["label"]
     # prepare_chat_question checks ownership; recheck before any location request.
     if location is not None or routing_status == "weather_required":
         with get_connection(db_path) as connection:
@@ -83,6 +103,17 @@ def answer_chat_question(
         if routing_status == "weather_required":
             prepared.update(status="matched", guidance_mode="weather_grounded", knowledge_context="", sources=[])
     answer = generate_answer(prepared)
+
+    if answer.get("status") == "generation_failed":
+
+        from offline_guidance import generate_offline_guidance
+
+        offline_answer = generate_offline_guidance(
+            prepared, answer
+        )
+
+        if offline_answer is not None:
+            answer = offline_answer
     if facts is not None and weather_facts(bundle) is None:
         facts = None
         weather_status = "weather_unavailable"
@@ -129,6 +160,7 @@ def answer_chat_question(
         "response_kind": (
             "emergency_medical" if is_emergency
             else "safety_fallback" if safety_blocked
+            else "offline_knowledge" if answer.get("guidance_mode") == "offline_knowledge"
             else "generated" if answer["status"] == "success"
             else "unavailable"
         ),
@@ -210,7 +242,10 @@ def answer_chat_question(
             assistant_id = connection.execute(sql, (
                 conversation_id, "assistant", assistant_content, answer["language"], answer["intent"]
             )).lastrowid
-            save_advisory_context(connection, assistant_id, user_message_id, answer, facts)
+            save_advisory_context(
+                connection, assistant_id, user_message_id, answer, facts,
+                **({"location_label": location_label} if location_label else {})
+            )
             record_turn(connection, conversation_id, request_id, digest, assistant_id)
             result["message_id"] = assistant_id
             result["report_eligible"] = True

@@ -1,4 +1,4 @@
-﻿import sqlite3
+import sqlite3
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
@@ -96,10 +96,18 @@ with tempfile.TemporaryDirectory() as folder:
 
     failed_chat = new_chat()
 
-    result = ask(failed_chat, {
-        "status": "generation_failed",
-        "error": "HTTP 503"
-    })
+    # Simulate a failure where no safe offline recovery is available.
+    with patch(
+        "offline_guidance.generate_offline_guidance",
+        return_value=None
+    ):
+        result = ask(failed_chat, {
+            "status": "generation_failed",
+            "error": "HTTP 503"
+        })
+
+    assert result["status"] == "generation_failed"
+    assert result["report_eligible"] is False
 
     assert result["messages_saved"] == 0
 

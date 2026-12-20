@@ -73,6 +73,28 @@ def initialize_database(db_path=None):
                     ON DELETE CASCADE
             );
 
+            CREATE TABLE IF NOT EXISTS conversation_locations (
+                conversation_id TEXT PRIMARY KEY
+                    REFERENCES conversations(conversation_id)
+                    ON DELETE CASCADE,
+
+                latitude REAL NOT NULL
+                    CHECK(latitude BETWEEN -90 AND 90),
+
+                longitude REAL NOT NULL
+                    CHECK(longitude BETWEEN -180 AND 180),
+
+                label TEXT
+                    CHECK(label IS NULL OR length(label) BETWEEN 1 AND 150),
+
+                revision_token TEXT NOT NULL
+                    CHECK(length(revision_token) = 32),
+
+                confirmed_at TEXT NOT NULL DEFAULT (
+                    strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+                )
+            );
+
             CREATE TABLE IF NOT EXISTS messages (
                 message_id INTEGER PRIMARY KEY AUTOINCREMENT,
                 conversation_id TEXT NOT NULL,

@@ -32,7 +32,16 @@ def revision(conn, user_id, conversation_id):
                            (conversation_id,)).fetchone()
     mem_row = conn.execute("SELECT COUNT(*), COALESCE(MAX(memory_id),0) FROM conversation_memory WHERE conversation_id=?",
                            (conversation_id,)).fetchone()
-    return (msg_row[0], msg_row[1], mem_row[0], mem_row[1])
+    location = conn.execute(
+        "SELECT revision_token FROM conversation_locations WHERE conversation_id=?",
+        (conversation_id,)
+    ).fetchone()
+
+    return (
+        msg_row[0], msg_row[1],
+        mem_row[0], mem_row[1],
+        location["revision_token"] if location else None
+    )
 
 
 def replay(conn, conversation_id, request_id, digest):

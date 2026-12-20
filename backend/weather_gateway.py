@@ -7,6 +7,7 @@ from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from threading import RLock
 import httpx
+import time
 from weather_service import (API_URL, CURRENT_FIELDS, DAILY_FIELDS, PAST_DAYS,
                              FORECAST_DAYS, WeatherDataError, number,
                              validate_coordinates, parse_weather)
@@ -90,8 +91,35 @@ def fetch_weather_bundle(latitude, longitude):
               'precipitation_unit': 'mm', 'current': ','.join(CURRENT_FIELDS),
               'daily': ','.join(DAILY_FIELDS), 'hourly': ','.join(HOURLY_UNITS)}
     try:
-        response = httpx.get(API_URL, params=params, timeout=httpx.Timeout(10, connect=5), follow_redirects=False)
-        response.raise_for_status()
+        for attempt in range(2):
+
+            try:
+                response = httpx.get(
+                    API_URL,
+                    params=params,
+                    timeout=httpx.Timeout(10, connect=5),
+                    follow_redirects=False
+                )
+
+                response.raise_for_status()
+                break
+
+            except httpx.HTTPStatusError as error:
+
+                if (
+                    attempt == 1
+                    or error.response.status_code not in (502, 503, 504)
+                    or error.response.headers.get("Retry-After")
+                ):
+                    raise
+
+            except (httpx.TimeoutException, httpx.NetworkError):
+
+                if attempt == 1:
+                    raise
+
+            time.sleep(0.3)
+
         data = response.json()
         now = datetime.now(timezone.utc)
         result = parse_weather(data, now)
@@ -107,98 +135,262 @@ def fetch_weather_bundle(latitude, longitude):
         return {'status': 'weather_unavailable', 'source': 'Open-Meteo', 'error': type(error).__name__}
 
 
+
+def snapshot_clock(snapshot, now):
+
+    try:
+        retrieved = datetime.fromisoformat(
+            snapshot["retrieved_at"]
+        )
+
+        if retrieved.tzinfo is None:
+            return None
+
+        zone = timezone(
+            timedelta(seconds=snapshot["utc_offset_seconds"])
+        )
+
+        local_now = now.astimezone(zone)
+        local_retrieved = retrieved.astimezone(zone)
+
+        age = now - retrieved
+
+        if age < timedelta(0):
+            return None
+
+        if (
+            snapshot["reference_date"] != local_now.date().isoformat()
+            or local_retrieved.date() != local_now.date()
+        ):
+            return None
+
+        same_hour = (
+            local_now.replace(minute=0, second=0, microsecond=0)
+            ==
+            local_retrieved.replace(minute=0, second=0, microsecond=0)
+        )
+
+        return age, same_hour, zone
+
+    except (ValueError, TypeError, KeyError, OverflowError):
+        return None
+
+
 class WeatherGateway:
-    """Bounded per-owner/location cache. Cached snapshots are display-only."""
-    def __init__(self, max_entries=64, cache_minutes=60):
-        if not 1 <= max_entries <= 512 or not 1 <= cache_minutes <= 60:
-            raise ValueError('Invalid cache limits')
+
+    def __init__(
+        self,
+        max_entries=64,
+        cache_minutes=60,
+        fresh_minutes=5,
+        clock=None
+    ):
+
+        if not 1 <= max_entries <= 512:
+            raise ValueError("Invalid cache capacity")
+
+        if not 1 <= cache_minutes <= 60:
+            raise ValueError("Invalid cache duration")
+
+        if not 0 <= fresh_minutes <= 15:
+            raise ValueError("Invalid freshness duration")
+
         self.max_entries = max_entries
         self.ttl = timedelta(minutes=cache_minutes)
+
+        self.fresh_ttl = min(
+            self.ttl,
+            timedelta(minutes=fresh_minutes)
+        )
+
         self.cache = OrderedDict()
         self.lock = RLock()
+        self.clock = clock or (
+            lambda: datetime.now(timezone.utc)
+        )
+
+    def prune(self, now):
+
+        for key, snapshot in list(self.cache.items()):
+
+            state = snapshot_clock(snapshot, now)
+
+            if state is None or state[0] > self.ttl:
+                self.cache.pop(key, None)
 
     def get(self, owner_id, location):
+
         if not isinstance(owner_id, str) or not owner_id.strip():
-            raise ValueError('Authenticated owner required')
-        if not isinstance(location, dict) or location.get('confirmed') is not True:
-            return {'status': 'location_confirmation_required'}
-        lat, lon = location.get('latitude'), location.get('longitude')
+            raise ValueError("Authenticated owner required")
+
+        if (
+            not isinstance(location, dict)
+            or location.get("confirmed") is not True
+        ):
+            return {"status": "location_confirmation_required"}
+
+        lat = location.get("latitude")
+        lon = location.get("longitude")
+
         validate_coordinates(lat, lon)
+
         key = (owner_id, float(lat), float(lon))
-        result = fetch_weather_bundle(lat, lon)
-        now = datetime.now(timezone.utc)
+
+        now = self.clock()
+
+        # Check recent cache before making a network request.
+
         with self.lock:
-            for k, snapshot in list(self.cache.items()):
-                age = now - datetime.fromisoformat(snapshot['retrieved_at'])
-                if age < timedelta(0) or age > self.ttl:
-                    self.cache.pop(k, None)
-            if result['status'] == 'success':
-                result['delivery_mode'] = 'live_retrieval'
-                self.cache[key] = deepcopy(result)
-                self.cache.move_to_end(key)
-                while len(self.cache) > self.max_entries:
-                    self.cache.popitem(last=False)
-                return result
+
+            self.prune(now)
+
             saved = self.cache.get(key)
+
             if saved is not None:
-                self.cache.move_to_end(key)
-                saved = deepcopy(saved)
-                saved['status'] = 'cached_weather'
-                saved['delivery_mode'] = 'cached_display_only'
-                saved['cache_age_seconds'] = int((now - datetime.fromisoformat(saved['retrieved_at'])).total_seconds())
-                return saved
-        return result
+
+                state = snapshot_clock(saved, now)
+
+                if (
+                    state is not None
+                    and self.fresh_ttl > timedelta(0)
+                    and state[0] <= self.fresh_ttl
+                    and state[1]
+                    and weather_facts(saved, now) is not None
+                ):
+
+                    self.cache.move_to_end(key)
+
+                    result = deepcopy(saved)
+
+                    result["delivery_mode"] = "fresh_cache"
+                    result["cache_age_seconds"] = int(
+                        state[0].total_seconds()
+                    )
+
+                    return result
+
+        # Network requests must not hold the cache lock.
+
+        result = fetch_weather_bundle(lat, lon)
+        now = self.clock()
+
+        with self.lock:
+
+            self.prune(now)
+
+            if result.get("status") == "success":
+
+                result["delivery_mode"] = "live_retrieval"
+
+                if weather_facts(result, now) is not None:
+
+                    self.cache[key] = deepcopy(result)
+                    self.cache.move_to_end(key)
+
+                    while len(self.cache) > self.max_entries:
+                        self.cache.popitem(last=False)
+
+                    return result
+
+            saved = self.cache.get(key)
+
+            if saved is not None:
+
+                state = snapshot_clock(saved, now)
+
+                if state is not None:
+
+                    self.cache.move_to_end(key)
+
+                    result = deepcopy(saved)
+
+                    result["status"] = "cached_weather"
+                    result["delivery_mode"] = "cached_display_only"
+                    result["cache_age_seconds"] = int(
+                        state[0].total_seconds()
+                    )
+
+                    return result
+
+        return {
+            "status": "weather_unavailable",
+            "source": "Open-Meteo"
+        }
 
     def clear_owner(self, owner_id):
+
         with self.lock:
+
             for key in list(self.cache):
+
                 if key[0] == owner_id:
                     del self.cache[key]
 
 
 def weather_facts(result, now=None):
-    """Trusted facts only, excluding user-entered labels and precise coordinates.
-    Cached/unavailable/old data is not eligible for AI or new reports.
-    """
-    if result.get('status') != 'success' or result.get('delivery_mode') != 'live_retrieval':
+
+    if not isinstance(result, dict):
         return None
+
+    if (
+        result.get("status") != "success"
+        or result.get("delivery_mode") not in (
+            "live_retrieval", "fresh_cache"
+        )
+    ):
+        return None
+
     now = now or datetime.now(timezone.utc)
-    age = now - datetime.fromisoformat(result['retrieved_at'])
-    zone = timezone(timedelta(seconds=result['utc_offset_seconds']))
-    if age < timedelta(0) or age > timedelta(minutes=15) or now.astimezone(zone).date().isoformat() != result['reference_date']:
+
+    state = snapshot_clock(result, now)
+
+    if state is None or state[0] > timedelta(minutes=15):
         return None
-    fields = ('source', 'timezone', 'retrieved_at', 'reference_date', 'current',
-              'previous_week', 'recent_week', 'week_over_week', 'today', 'tomorrow',
-              'forecast_days', 'hourly_next_24', 'hourly_status', 'limitations')
-    return deepcopy({field: result[field] for field in fields})
+
+    age, same_hour, zone = state
+
+    try:
+
+        local = now.astimezone(zone)
+
+        if result["today"]["date"] != local.date().isoformat():
+            return None
+
+        if result["tomorrow"]["date"] != (
+            local.date() + timedelta(days=1)
+        ).isoformat():
+            return None
+
+        fields = (
+            "source", "timezone", "retrieved_at",
+            "reference_date", "current",
+            "previous_week", "recent_week", "week_over_week",
+            "today", "tomorrow", "forecast_days",
+            "hourly_next_24", "hourly_status", "limitations"
+        )
+
+        facts = deepcopy({
+            field: result[field] for field in fields
+        })
+
+        facts["delivery_mode"] = result["delivery_mode"]
+        facts["snapshot_age_seconds"] = int(age.total_seconds())
+
+        # Discard hourly data if its original time window has passed.
+
+        if not same_hour:
+            facts["hourly_next_24"] = []
+            facts["hourly_status"] = "unavailable"
+
+        return facts
+
+    except (ValueError, TypeError, KeyError):
+        return None
+
 
 
 def tomorrow_voice(facts, language):
-    """Deterministic weather facts for TTS; never send AI output through this path.
-    The argument must be the internal weather_facts result, not client JSON.
-    """
-    if language not in LANGUAGES:
-        raise ValueError('Unsupported language')
-    unavailable = {'en': 'Weather data is unavailable. Please try again later.',
-                   'ta': 'வானிலை தகவல் கிடைக்கவில்லை. பின்னர் மீண்டும் முயற்சி செய்யவும்.',
-                   'kn': 'ಹವಾಮಾನ ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ. ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'}
-    if facts is None:
-        return unavailable[language]
-    day = facts['tomorrow']
-    low = number(day['minimum_temperature_c'])
-    high = number(day['maximum_temperature_c'])
-    probability = number(day['maximum_hourly_precipitation_probability'], 0, 100)
-    if None in (low, high, probability):
-        return unavailable[language]
-    date = datetime.strptime(day['date'], '%Y-%m-%d').date().isoformat()
-    if language == 'en':
-        return (f'Open-Meteo forecast for {date}: {low:g} to {high:g} degrees Celsius. '
-                f'The highest hourly precipitation probability is {probability:g} percent. '
-                'This is an estimate, not a guarantee. Check actual soil moisture before irrigating.')
-    if language == 'ta':
-        return (f'Open-Meteo கணிப்பின்படி {date} அன்று வெப்பநிலை {low:g} முதல் {high:g} டிகிரி செல்சியஸ் வரை இருக்கும். '
-                f'ஒரு மணி நேரத்திற்கான அதிகபட்ச மழைப்பொழிவு வாய்ப்பு {probability:g} சதவீதம். '
-                'இது ஒரு கணிப்பு மட்டுமே. நீர்ப்பாசனம் செய்வதற்கு முன் மண்ணின் உண்மையான ஈரப்பதத்தை சரிபார்க்கவும்.')
-    return (f'Open-Meteo ಮುನ್ಸೂಚನೆಯ ಪ್ರಕಾರ {date} ರಂದು ತಾಪಮಾನ {low:g} ರಿಂದ {high:g} ಡಿಗ್ರಿ ಸೆಲ್ಸಿಯಸ್ ವರೆಗೆ ಇರಬಹುದು. '
-            f'ಒಂದು ಗಂಟೆಯ ಗರಿಷ್ಠ ಮಳೆಯ ಸಂಭವನೀಯತೆ {probability:g} ಶೇಕಡಾ. '
-            'ಇದು ಅಂದಾಜು ಮಾತ್ರ. ನೀರಾವರಿಗೂ ಮೊದಲು ಮಣ್ಣಿನ ನಿಜವಾದ ತೇವಾಂಶವನ್ನು ಪರಿಶೀಲಿಸಿ.')
+
+    from weather_language import tomorrow_voice as render
+
+    return render(facts, language)

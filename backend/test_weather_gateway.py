@@ -65,7 +65,7 @@ class WeatherGatewayTests(unittest.TestCase):
             get.assert_not_called()
 
     def test_cache_isolation_and_clear(self):
-        gateway = w.WeatherGateway()
+        gateway = w.WeatherGateway(fresh_minutes=0)
         with patch('weather_gateway.fetch_weather_bundle', side_effect=[self.bundle()] + [{'status': 'weather_unavailable'}]*4):
             self.assertEqual(gateway.get('a', self.loc)['status'], 'success')
             saved = gateway.get('a', self.loc)

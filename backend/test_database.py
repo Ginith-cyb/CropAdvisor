@@ -31,6 +31,7 @@ with tempfile.TemporaryDirectory() as folder:
         assert tables == [
             "advisory_context",
             "chat_turn_receipts",
+            "conversation_locations",
             "conversation_memory",
             "conversations",
             "login_challenges",

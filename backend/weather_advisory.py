@@ -25,40 +25,21 @@ def load_weather(user_id, prepared, location):
     return status, facts, bundle
 
 
+
 def weather_speech(facts, language):
-    if facts is None:
-        return tomorrow_voice(None, language)
-    t = facts['today']
-    a, b = facts['previous_week'], facts['recent_week']
-    change = facts['week_over_week']['average_max_temperature_change_c']
-    def fmt(v):
-        return f'{v:g}' if v is not None else {'en':'unavailable','ta':'கிடைக்கவில்லை','kn':'ಲಭ್ಯವಿಲ್ಲ'}[language]
-    low, high = fmt(t['minimum_temperature_c']), fmt(t['maximum_temperature_c'])
-    recent, earlier = fmt(b['total_rainfall_mm']), fmt(a['total_rainfall_mm'])
-    avg, delta = fmt(b['average_maximum_temperature_c']), fmt(change)
-    if language == 'en':
-        summary = (f"Today, {t['date']}, forecast low and high: {low}, {high} degrees Celsius. "
-                   f"Previous seven days ({b['start_date']} to {b['end_date']}): estimated rainfall {recent} millimeters, "
-                   f"compared with {earlier} in the earlier week. Average daily maximum {avg} degrees Celsius; "
-                   f"change from earlier week {delta} degrees Celsius. ")
-    elif language == 'ta':
-        summary = (f"இன்று {t['date']} குறைந்த மற்றும் அதிக வெப்பநிலை கணிப்பு {low}, {high} டிகிரி செல்சியஸ். "
-                   f"கடந்த ஏழு நாட்களில் மதிப்பிடப்பட்ட மழை {recent} மில்லிமீட்டர், அதற்கு முந்தைய வாரத்தில் {earlier}. "
-                   f"சராசரி அதிகபட்ச வெப்பநிலை {avg} டிகிரி செல்சியஸ்; வார மாற்றம் {delta} டிகிரி செல்சியஸ். ")
-    else:
-        summary = (f"ಇಂದು {t['date']} ಕನಿಷ್ಠ ಮತ್ತು ಗರಿಷ್ಠ ತಾಪಮಾನದ ಮುನ್ಸೂಚನೆ {low}, {high} ಡಿಗ್ರಿ ಸೆಲ್ಸಿಯಸ್. "
-                   f"ಕಳೆದ ಏಳು ದಿನಗಳ ಅಂದಾಜು ಮಳೆ {recent} ಮಿಲಿಮೀಟರ್, ಹಿಂದಿನ ವಾರದಲ್ಲಿ {earlier}. "
-                   f"ಸರಾಸರಿ ಗರಿಷ್ಠ ತಾಪಮಾನ {avg} ಡಿಗ್ರಿ ಸೆಲ್ಸಿಯಸ್; ವಾರದ ಬದಲಾವಣೆ {delta} ಡಿಗ್ರಿ ಸೆಲ್ಸಿಯಸ್. ")
-    return summary + tomorrow_voice(facts, language)
+
+    from weather_language import weather_summary
+
+    return weather_summary(facts, language)
 
 
-def report_weather(facts):
+def report_weather(facts, *, location_label=None):
     if facts is None:
         return None
     day = facts['tomorrow']
     week = facts['recent_week']
     return WeatherSnapshot.model_validate({
-        'location': 'Confirmed farm location',
+        'location': location_label or 'Confirmed farm location',
         'timezone': facts['timezone'],
         'retrieved_at': facts['retrieved_at'],
         'forecast_date': day['date'],
@@ -71,11 +52,11 @@ def report_weather(facts):
     }).model_dump(mode='json')
 
 
-def save_advisory_context(conn, assistant_id, user_message_id, answer, facts):
+def save_advisory_context(conn, assistant_id, user_message_id, answer, facts, *, location_label=None):
     # Called only inside the same transaction that saves both messages.
     def encode(value):
         return json.dumps(value, ensure_ascii=False, allow_nan=False)
-    snapshot = report_weather(facts)
+    snapshot = report_weather(facts, location_label=location_label)
     conn.execute('''INSERT INTO advisory_context
         (assistant_message_id, user_message_id, advice, follow_up_question,
          sources_json, weather_json, weather_facts_json)

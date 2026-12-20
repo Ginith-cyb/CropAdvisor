@@ -67,6 +67,15 @@ def create_app(
         lifespan=lifespan
     )
 
+    from work_capacity import WorkCapacity, WorkCapacityMiddleware
+
+    app.state.work_capacity = WorkCapacity()
+
+    app.add_middleware(
+        WorkCapacityMiddleware,
+        limiter=app.state.work_capacity
+    )
+
     app.state.security_limits = RateLimits()
     app.add_middleware(SecurityMiddleware, limits=app.state.security_limits)
 
