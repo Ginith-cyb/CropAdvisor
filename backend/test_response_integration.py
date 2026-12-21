@@ -1,4 +1,4 @@
-﻿import json
+import json
 import httpx
 
 from unittest.mock import patch
@@ -21,7 +21,7 @@ valid_answers = {
 }
 
 
-def run_test(language, text, finish_reason="STOP"):
+def run_test(language, text, finish_reason="STOP", expected_calls=1):
 
     prepared = {
         "status": "matched",
@@ -57,7 +57,7 @@ def run_test(language, text, finish_reason="STOP"):
 
         result = generate_answer(prepared)
 
-        assert request.call_count == 1
+        assert request.call_count == expected_calls
 
         return result
 
@@ -119,7 +119,11 @@ tests = [
 for label, language, text, finish_reason in tests:
 
     result = run_test(
-        language, text, finish_reason
+        language, text, finish_reason,
+        expected_calls=2 if label in (
+            "English instead of Tamil",
+            "English instead of Kannada"
+        ) else 1
     )
 
     assert result["status"] == "generation_failed", result

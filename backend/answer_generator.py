@@ -12,9 +12,14 @@ from pathlib import Path
 from intent_classifier import MODEL
 from response_validator import (
     validate_generated_answer,
-    InvalidGeneratedAnswer
+    InvalidGeneratedAnswer,
+    RecoverableLanguageError
 )
 from safe_fallback import get_safe_fallback
+from weather_certainty import (
+    WeatherCertaintyError,
+    validate_weather_uncertainty
+)
 from safety_validator import (
     validate_agricultural_answer,
     UnsafeAgriculturalAnswer
@@ -44,6 +49,21 @@ WEATHER_NUMBER_PATTERN = re.compile(
 def contains_weather_numbers(text):
     normalized = unicodedata.normalize("NFKC", text)
     return bool(WEATHER_NUMBER_PATTERN.search(normalized))
+
+
+def combine_usage(usages):
+
+    if len(usages) == 1:
+        return usages[0]
+
+    totals = {}
+
+    for usage in usages:
+        for key, value in usage.items():
+            if key.endswith("TokenCount") and type(value) is int:
+                totals[key] = totals.get(key, 0) + value
+
+    return totals
 
 
 def generate_answer(prepared):
@@ -108,7 +128,7 @@ in the required JSON format.
         context["weather_facts"] = prepared["weather_facts"]
         prompt += "\nUse the supplied weather facts only for conditional qualitative advice. "
         prompt += "Weather numbers and dates are rendered separately by the server. Do not repeat numerical weather values or invent facts. "
-        prompt += "Never treat modeled soil moisture as a farm measurement. No verified weather is available beyond the supplied data."
+        prompt += "Never treat modeled soil moisture as a farm measurement. No verified weather is available beyond the supplied data. Never guarantee rain or its absence. A zero hourly precipitation probability does not rule out rainfall throughout the day. Use cautious forecast language."
 
     payload = {
         "systemInstruction": {
@@ -152,31 +172,82 @@ in the required JSON format.
         )
 
 
-        data = response.json()
-        candidate = data["candidates"][0]
+        usages = []
+        for response_attempt in range(2):
+            data = response.json()
+            usages.append(data.get("usageMetadata", {}))
+            candidate = data["candidates"][0]
 
-        if candidate.get("finishReason") != "STOP":
-            raise InvalidGeneratedAnswer("Incomplete response")
+            if candidate.get("finishReason") != "STOP":
+                raise InvalidGeneratedAnswer("Incomplete response")
 
-        parts = candidate["content"]["parts"]
+            parts = candidate["content"]["parts"]
 
-        text = "".join(
-            p.get("text", "")
-            for p in parts
-            if not p.get("thought", False)
-        )
+            text = "".join(
+                p.get("text", "")
+                for p in parts
+                if not p.get("thought", False)
+            )
 
-        try:
-            answer = strict_object(text, required=("advice", "follow_up_question"), allowed=("advice", "follow_up_question"))
-        except ValueError as error:
-            raise InvalidGeneratedAnswer("Invalid answer JSON") from error
+            try:
+                answer = strict_object(text, required=("advice", "follow_up_question"), allowed=("advice", "follow_up_question"))
+            except ValueError as error:
+                raise InvalidGeneratedAnswer("Invalid answer JSON") from error
 
-        validate_generated_answer(answer, prepared["language"])
-        validate_agricultural_answer(answer)
-        if prepared.get("weather_facts") is not None and any(
-            contains_weather_numbers(answer[field]) for field in ("advice", "follow_up_question")
-        ):
-            raise InvalidGeneratedAnswer("Numerical weather-aware AI output is not allowed")
+            try:
+                validate_generated_answer(
+                    answer, prepared["language"]
+                )
+                if prepared.get("weather_facts") is not None:
+                    for field in ("advice", "follow_up_question"):
+                        validate_weather_uncertainty(
+                            answer[field], prepared["language"]
+                        )
+            except (RecoverableLanguageError, WeatherCertaintyError):
+
+                # Check agricultural safety before correction.
+                validate_agricultural_answer(answer)
+
+                if response_attempt != 0 or attempts != [200]:
+                    raise
+
+                remaining = 34.0 - (
+                    time.perf_counter() - start
+                )
+
+                if remaining <= 1.0:
+                    raise
+
+                corrected_payload = {
+                    **payload,
+                    "systemInstruction": {
+                        "parts": [{
+                            "text": prompt + (
+                                "\nGenerate a fresh response in the "
+                                "selected language. Avoid corrupted "
+                                "characters, mixed-script words and overconfident forecasts. "
+                                "Preserve all safety requirements."
+                            )
+                        }]
+                    }
+                }
+
+                response = request_gemini(
+                    MODEL,
+                    corrected_payload,
+                    attempts,
+                    timeout_seconds=min(18.0, remaining),
+                    retry_budget_seconds=remaining,
+                    max_attempts=1
+                )
+
+                continue
+            validate_agricultural_answer(answer)
+            if prepared.get("weather_facts") is not None and any(
+                contains_weather_numbers(answer[field]) for field in ("advice", "follow_up_question")
+            ):
+                raise InvalidGeneratedAnswer("Numerical weather-aware AI output is not allowed")
+            break
 
         return {
             "status": "success",
@@ -187,7 +258,7 @@ in the required JSON format.
             "guidance_mode": guidance_mode,
             "sources": prepared.get("sources", []),
             "http_attempts": attempts,
-            "usage": data.get("usageMetadata", {}),
+            "usage": combine_usage(usages),
             "latency_seconds": round(
                 time.perf_counter() - start, 3
             )

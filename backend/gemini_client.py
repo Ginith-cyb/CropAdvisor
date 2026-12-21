@@ -73,7 +73,8 @@ def request_gemini(
     attempts,
     *,
     timeout_seconds=12.0,
-    retry_budget_seconds=26.0
+    retry_budget_seconds=26.0,
+    max_attempts=2
 ):
 
     api_key = os.environ.get(
@@ -91,7 +92,10 @@ def request_gemini(
         time.monotonic() + retry_budget_seconds
     )
 
-    for attempt in range(2):
+    if max_attempts not in (1, 2):
+        raise ValueError("Invalid Gemini attempt limit")
+
+    for attempt in range(max_attempts):
 
         remaining = max(
             0.1, deadline - time.monotonic()
@@ -159,7 +163,7 @@ def request_gemini(
                     RETRYABLE_NETWORK_ERRORS
                 )
 
-            if not retryable or attempt == 1:
+            if not retryable or attempt == max_attempts - 1:
                 raise
 
             remaining = deadline - time.monotonic()

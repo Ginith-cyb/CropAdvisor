@@ -4,6 +4,7 @@ import unicodedata
 from report_repository import get_report, save_report
 from report_generator import generate_english_report, validate_latin_script
 from report_schema import AgriculturalReport
+from weather_certainty import validate_report_forecasts
 from report_context import SourceReference, WeatherSnapshot
 from weather_advisory import get_advisory_context
 from safety_validator import validate_agricultural_answer, UnsafeAgriculturalAnswer
@@ -12,6 +13,8 @@ from safety_validator import validate_agricultural_answer, UnsafeAgriculturalAns
 def validate_report_content(report):
     report = AgriculturalReport.model_validate(report)
     data = report.model_dump()
+
+    validate_report_forecasts(data)
     if not validate_latin_script(data):
         raise ValueError('Non-Latin report')
     chemical_context_re = re.compile(

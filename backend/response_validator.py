@@ -1,8 +1,48 @@
-﻿import unicodedata
+import unicodedata
 
 
 class InvalidGeneratedAnswer(ValueError):
     pass
+
+
+class RecoverableLanguageError(InvalidGeneratedAnswer):
+    pass
+
+
+def validate_script_integrity(text, expected_script):
+
+    if "\ufffd" in text:
+        raise RecoverableLanguageError(
+            "Corrupted Unicode replacement character"
+        )
+
+    if expected_script not in ("TAMIL", "KANNADA"):
+        return
+
+    scripts = set()
+
+    for char in text:
+
+        category = unicodedata.category(char)
+
+        if not (
+            char.isalpha() or category.startswith("M")
+        ):
+            scripts.clear()
+            continue
+
+        name = unicodedata.name(char, "")
+
+        if expected_script in name:
+            scripts.add(expected_script)
+
+        elif "LATIN" in name:
+            scripts.add("LATIN")
+
+        if len(scripts) > 1:
+            raise RecoverableLanguageError(
+                "Corrupted mixed-script word"
+            )
 
 
 SUPPORTED_LANGUAGES = {
@@ -25,6 +65,8 @@ def validate_language(text, language):
         )
 
     expected_script = SUPPORTED_LANGUAGES[language]
+
+    validate_script_integrity(text, expected_script)
 
     letters = [
         char for char in text
@@ -49,14 +91,14 @@ def validate_language(text, language):
             continue
 
         else:
-            raise InvalidGeneratedAnswer(
+            raise RecoverableLanguageError(
                 "Unexpected writing script"
             )
 
     ratio = matched / len(letters)
 
     if ratio < 0.5:
-        raise InvalidGeneratedAnswer(
+        raise RecoverableLanguageError(
             "Response language mismatch"
         )
 

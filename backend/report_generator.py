@@ -10,6 +10,10 @@ from safety_validator import validate_agricultural_answer
 
 from intent_classifier import MODEL
 from report_schema import AgriculturalReport
+from weather_certainty import (
+    WeatherCertaintyError,
+    validate_report_forecasts
+)
 
 PROMPT = """
 You are CropAdvisor's agricultural report formatter.
@@ -20,6 +24,11 @@ agricultural advice into a structured English report.
 Rules:
 - Write in clear, simple English.
 - Preserve the original meaning and uncertainty.
+- Never present a rainfall forecast as a guarantee.
+- Never claim that rain is impossible.
+- Describe historical weather as estimates.
+- Do not convert hourly precipitation probability into
+  a guarantee about weather across an entire day.
 - Preserve all safety warnings.
 - Do not introduce new diagnoses or treatments.
 - Do not invent fertilizer or pesticide recommendations.
@@ -154,6 +163,9 @@ def generate_english_report(
 
             else:
 
+                if len(attempts) >= 2:
+                    raise ValueError("Report attempt budget exhausted")
+
                 remaining = 32.0 - (
                     time.perf_counter() - start
                 )
@@ -168,7 +180,7 @@ def generate_english_report(
                         "text": PROMPT + (
                             "\\nCorrection: Write every report field "
                             "in clear English using Latin script. "
-                            "Preserve all warnings and uncertainty. "
+                            "Preserve all warnings and forecast uncertainty. ""Never make categorical rainfall predictions. "
                             "Do not add new recommendations."
                         )
                     }]
@@ -221,16 +233,24 @@ def generate_english_report(
 
             report_data = report.model_dump()
 
+            for value in report_data.values():
+                for item in value if isinstance(value, list) else [value]:
+                    if item is not None:
+                        validate_agricultural_answer({
+                            "advice": item,
+                            "follow_up_question": "Check field conditions."
+                        })
+
             if validate_latin_script(report_data):
+                try:
+                    validate_report_forecasts(report_data)
+                except WeatherCertaintyError:
+                    continue
                 break
 
         else:
-            raise ValueError("Non-Latin report content")
+            raise ValueError("Report language or forecast validation failed")
 
-        for value in report_data.values():
-            for item in value if isinstance(value, list) else [value]:
-                if item is not None:
-                    validate_agricultural_answer({"advice": item, "follow_up_question": "Check field conditions."})
         return {
             "status": "success",
             "report": report_data,
