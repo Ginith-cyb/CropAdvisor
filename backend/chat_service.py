@@ -1,6 +1,7 @@
 import time
 
 from database import get_connection
+from chat_titles import format_chat_title
 from question_pipeline import prepare_chat_question
 from answer_generator import generate_answer
 from safe_fallback import get_safe_fallback, get_emergency_response
@@ -254,12 +255,7 @@ def answer_chat_question(
 
             if previous_count == 0 and title == "New Chat":
 
-                title = " ".join(question.split())
-
-                if len(title) > 60:
-                    title = title[:59].rstrip() + "..."
-
-                    title = title[:60]
+                title = format_chat_title(question)
 
             connection.execute("""
                 UPDATE conversations

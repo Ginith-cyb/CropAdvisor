@@ -1,4 +1,4 @@
-﻿import os
+import os
 import tempfile
 import unittest
 
@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from app import create_app, COOKIE_NAME
-from auth_login import CHALLENGE_COOKIE
+from auth_login import challenge_cookie_name
 from security_middleware import resolve_cookie_config
 
 
@@ -84,7 +84,7 @@ class CookieConfigurationTests(unittest.TestCase):
                             self.assertEqual(challenge.status_code, 200)
 
                             self.check_cookie(
-                                challenge, CHALLENGE_COOKIE,
+                                challenge, challenge_cookie_name(challenge.json()["nonce"]),
                                 secure, same_site, "/auth"
                             )
 

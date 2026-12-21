@@ -5,7 +5,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from app import create_app, COOKIE_NAME
-from auth_login import CHALLENGE_COOKIE
+from auth_login import challenge_cookie_name
 from database import get_connection
 from session_repository import validate_session, hash_token
 
@@ -49,7 +49,7 @@ with patch.dict("os.environ", {
 
             return (
                 response.json()["nonce"],
-                response.cookies.get(CHALLENGE_COOKIE)
+                response.cookies.get(challenge_cookie_name(response.json()["nonce"]))
             )
 
         def login(nonce, token_nonce=None, headers=None):
@@ -102,7 +102,7 @@ with patch.dict("os.environ", {
             nonce,
             headers={
                 **HEADERS,
-                "Cookie": CHALLENGE_COOKIE + "=" + "x" * 43
+                "Cookie": challenge_cookie_name(nonce) + "=" + "x" * 43
             }
         )
 
@@ -161,7 +161,7 @@ with patch.dict("os.environ", {
             nonce,
             headers={
                 **HEADERS,
-                "Cookie": CHALLENGE_COOKIE + "=" + binding
+                "Cookie": challenge_cookie_name(nonce) + "=" + binding
             }
         )
 

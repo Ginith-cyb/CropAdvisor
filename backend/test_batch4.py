@@ -9,6 +9,7 @@ from unittest.mock import patch
 import httpx
 from fastapi.testclient import TestClient
 from app import create_app
+from auth_login import challenge_cookie_name
 from database import get_connection
 from session_repository import create_session
 from security_middleware import RateLimits, validate_production_config, MAX_BODY
@@ -77,7 +78,7 @@ class SecurityTests(unittest.TestCase):
         self.assertIn('retry-after',r.headers)
 
     def test_invalid_challenge_never_calls_google(self):
-        self.client.cookies.set('cropadvisor_login','b'*43)
+        self.client.cookies.set(challenge_cookie_name('a'*43),'b'*43)
         with patch('auth_login.verify_google_token') as verify:
             r=self.client.post('/auth/google',json={'nonce':'a'*43,'credential':'fake-token'})
             self.assertEqual(r.status_code,401)

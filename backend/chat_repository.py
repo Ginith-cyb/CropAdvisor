@@ -1,5 +1,6 @@
 from uuid import uuid4
 from database import get_connection
+from chat_titles import format_chat_title
 
 
 def get_or_create_user(
@@ -114,10 +115,7 @@ def add_message(
         message_id = cursor.lastrowid
 
         if role == "user":
-            title = " ".join(content.split())
-
-            if len(title) > 60:
-                title = title[:59].rstrip() + "…"
+            title = format_chat_title(content)
 
             connection.execute("""
                 UPDATE conversations

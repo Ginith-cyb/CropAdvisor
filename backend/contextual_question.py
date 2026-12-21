@@ -1,4 +1,4 @@
-﻿import json
+import json
 from conversation_context import get_conversation_context
 
 
@@ -30,6 +30,7 @@ def build_contextual_question(
         "history": history["messages"],
         "has_history": bool(history["messages"]),
         "history_truncated": history["truncated"],
+        # Legacy compatibility field retained for existing consumers.
         "classifier_input": json.dumps(
             payload,
             ensure_ascii=False

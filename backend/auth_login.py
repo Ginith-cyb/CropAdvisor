@@ -22,6 +22,7 @@ from session_repository import (
 
 CHALLENGE_COOKIE = "cropadvisor_login"
 CHALLENGE_DURATION = 300
+MAX_PENDING_CHALLENGES = 8
 
 
 def initialize_login_challenges(db_path=None):
@@ -39,6 +40,14 @@ def valid_challenge(value):
     )
 
 
+def challenge_cookie_name(nonce):
+
+    if not valid_challenge(nonce):
+        raise ValueError("Invalid challenge nonce")
+
+    return CHALLENGE_COOKIE + "_" + nonce
+
+
 def register_login_routes(
     app, db_path, require_origin,
     secure_cookies, cookie_name, *, cookie_samesite="lax"
@@ -51,6 +60,24 @@ def register_login_routes(
     ):
 
         require_origin(request)
+
+        prefix = CHALLENGE_COOKIE + "_"
+
+        pending = sum(
+            1 for name in request.cookies
+            if name.startswith(prefix)
+            and valid_challenge(name[len(prefix):])
+        )
+
+        if pending >= MAX_PENDING_CHALLENGES:
+            raise HTTPException(
+                429,
+                "Too many pending login challenges",
+                headers={
+                    "Retry-After": str(CHALLENGE_DURATION),
+                    "Cache-Control": "no-store"
+                }
+            )
 
         nonce = secrets.token_urlsafe(32)
         binding = secrets.token_urlsafe(32)
@@ -77,7 +104,7 @@ def register_login_routes(
             ))
 
         response.set_cookie(
-            CHALLENGE_COOKIE,
+            challenge_cookie_name(nonce),
             binding,
             max_age=CHALLENGE_DURATION,
             httponly=True,
@@ -172,8 +199,10 @@ def register_login_routes(
         credential = payload.get("credential")
         nonce = payload.get("nonce")
 
-        binding = request.cookies.get(
-            CHALLENGE_COOKIE
+        binding = (
+            request.cookies.get(challenge_cookie_name(nonce))
+            if valid_challenge(nonce)
+            else None
         )
 
         if (
@@ -220,7 +249,7 @@ def register_login_routes(
         )
 
         response.delete_cookie(
-            CHALLENGE_COOKIE,
+            challenge_cookie_name(nonce),
             httponly=True,
             secure=secure_cookies,
             samesite=cookie_samesite,
