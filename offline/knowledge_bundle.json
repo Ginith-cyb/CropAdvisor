@@ -1,0 +1,1486 @@
+{
+  "schema_version": 2,
+  "guidance_language": "en",
+  "alias_languages": [
+    "en",
+    "ta",
+    "kn"
+  ],
+  "offline_guidance_languages": [
+    "en",
+    "ta",
+    "kn"
+  ],
+  "entry_count": 18,
+  "omitted_entries": 0,
+  "review_notice": "Source-checked records may still require agricultural expert review. Use diagnostic uncertainty and safety checks before presenting offline advice.",
+  "entries": [
+    {
+      "id": "brinjal_pest_001",
+      "crop_id": "brinjal",
+      "category": "pest_control",
+      "aliases": {
+        "en": [
+          "brinjal",
+          "eggplant",
+          "aubergine",
+          "kathirikkai",
+          "badanekayi"
+        ],
+        "ta": [
+          "கத்தரிக்காய்",
+          "கத்தரி"
+        ],
+        "kn": [
+          "ಬದನೆಕಾಯಿ",
+          "ಬದನೆ"
+        ]
+      },
+      "source_name": "Tamil Nadu Agricultural University",
+      "source_url": "https://agritech.tnau.ac.in/ta/aas/brinjal_ex.html",
+      "review_status": "source_checked_expert_review_pending",
+      "last_verified": "2026-12-16",
+      "symptoms": [
+        "wilting tender shoots",
+        "holes in fruits",
+        "caterpillars inside fruits",
+        "insect waste around fruit holes"
+      ],
+      "possible_causes": [
+        "Brinjal shoot and fruit borer infestation"
+      ],
+      "verified_facts": [
+        "Shoot and fruit borer larvae can damage tender shoots and developing fruits.",
+        "Damaged fruits may contain larvae and insect waste.",
+        "Pheromone traps can form part of integrated pest management."
+      ],
+      "recommended_actions": [
+        "Inspect affected shoots and fruits for signs of larvae.",
+        "Remove confirmed borer-infested shoots and fruits.",
+        "Consider suitable pest-specific pheromone traps with local agricultural guidance."
+      ],
+      "precautions": [
+        "Do not assume all insect damage is caused by fruit borer.",
+        "Confirm pest identity before recommending treatment.",
+        "Do not invent pesticide names or application dosages.",
+        "Seek local agricultural extension guidance for severe infestations."
+      ],
+      "symptom_groups": [
+        [
+          "holes in fruits",
+          "fruit holes",
+          "holes in the fruits",
+          "hole in fruit",
+          "borer hole",
+          "காய்களில் துளைகள்",
+          "காய்களில் ஓட்டை",
+          "ಕಾಯಿಗಳಲ್ಲಿ ರಂಧ್ರಗಳು"
+        ],
+        [
+          "damaged shoots",
+          "wilting shoots",
+          "wilting tender shoots",
+          "shoot wilting",
+          "drooping shoots",
+          "தளிர்கள் சேதம்",
+          "தளிர்கள் வாடல்",
+          "ಚಿಗುರುಗಳ ಹಾನಿ",
+          "ಚಿಗುರು ಬಾಡುವಿಕೆ"
+        ],
+        [
+          "caterpillars inside fruits",
+          "worms inside fruits",
+          "larvae inside fruits",
+          "insect waste around fruit holes",
+          "காய்களில் புழுக்கள்",
+          "ಕಾಯಿಗಳಲ್ಲಿ ಹುಳುಗಳು"
+        ]
+      ],
+      "region": "India - general guidance",
+      "source_attribution": "TNAU Agritech Portal",
+      "offline_guidance": {
+        "en": {
+          "advice": "This is stored observation guidance, not a confirmed diagnosis. Inspect affected shoots and fruits for signs of larvae. Seek local agricultural guidance before choosing treatment.",
+          "follow_up_question": "What did you notice when checking your field?"
+        },
+        "ta": {
+          "advice": "இது சேமிக்கப்பட்ட கண்காணிப்பு வழிகாட்டுதல் மட்டுமே. நோய் உறுதி செய்யப்படவில்லை. பாதிக்கப்பட்ட தளிர்களிலும் காய்களிலும் புழுக்கள் உள்ளனவா என்று பாருங்கள். சிகிச்சை முறையைத் தேர்ந்தெடுக்கும் முன் உள்ளூர் வேளாண் நிபுணரின் ஆலோசனையைப் பெறுங்கள்.",
+          "follow_up_question": "வயலைப் பரிசோதித்தபோது என்ன கவனித்தீர்கள்?"
+        },
+        "kn": {
+          "advice": "ಇದು ಸಂಗ್ರಹಿಸಿದ ಪರಿಶೀಲನಾ ಮಾರ್ಗದರ್ಶನ ಮಾತ್ರ. ರೋಗವನ್ನು ಖಚಿತಪಡಿಸಿಲ್ಲ. ಹಾನಿಯಾದ ಚಿಗುರುಗಳು ಮತ್ತು ಕಾಯಿಗಳಲ್ಲಿ ಹುಳುಗಳ ಗುರುತುಗಳಿವೆಯೇ ನೋಡಿ. ಚಿಕಿತ್ಸಾ ಕ್ರಮ ಆಯ್ಕೆ ಮಾಡುವ ಮೊದಲು ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ.",
+          "follow_up_question": "ಹೊಲವನ್ನು ಪರಿಶೀಲಿಸಿದಾಗ ಏನು ಗಮನಿಸಿದಿರಿ?"
+        }
+      },
+      "localization_review_status": "expert_review_pending"
+    },
+    {
+      "id": "brinjal_yield_001",
+      "crop_id": "brinjal",
+      "category": "crop_yield",
+      "aliases": {
+        "en": [
+          "brinjal",
+          "eggplant",
+          "aubergine",
+          "kathirikkai",
+          "badanekayi"
+        ],
+        "ta": [
+          "கத்தரிக்காய்",
+          "கத்தரி"
+        ],
+        "kn": [
+          "ಬದನೆಕಾಯಿ",
+          "ಬದನೆ"
+        ]
+      },
+      "source_name": "ICAR-IIVR",
+      "source_url": "https://icariivr.org.in/brinjal/",
+      "review_status": "source_checked_expert_review_pending",
+      "last_verified": "2026-12-16",
+      "symptoms": [
+        "small fruits",
+        "poor fruit development"
+      ],
+      "possible_causes": [
+        "Water stress during fruit development",
+        "Unsuitable soil conditions",
+        "Pest damage"
+      ],
+      "verified_facts": [
+        "Normal fruit size differs between brinjal varieties.",
+        "Adequate moisture is important during flowering and fruit development.",
+        "Brinjal prefers soil with good drainage.",
+        "Shoot and fruit borer is a major brinjal pest."
+      ],
+      "recommended_actions": [
+        "Confirm the crop variety and expected fruit size.",
+        "Check soil moisture before adjusting irrigation.",
+        "Inspect fruits and shoots for pest damage."
+      ],
+      "precautions": [
+        "Do not assume small fruits indicate disease.",
+        "Do not prescribe fertilizer without sufficient soil information.",
+        "Do not recommend pesticides without pest identification.",
+        "Avoid fixed irrigation schedules without checking field conditions."
+      ],
+      "symptom_groups": [],
+      "region": "India - general guidance",
+      "source_attribution": "Source: ICAR-IIVR Website (https://icariivr.org.in/)",
+      "offline_guidance": {
+        "en": {
+          "advice": "This is stored observation guidance, not a confirmed diagnosis. Check soil moisture before adjusting irrigation. Seek local agricultural guidance before choosing treatment.",
+          "follow_up_question": "What did you notice when checking your field?"
+        },
+        "ta": {
+          "advice": "இது சேமிக்கப்பட்ட கண்காணிப்பு வழிகாட்டுதல் மட்டுமே. நோய் உறுதி செய்யப்படவில்லை. நீர் பாய்ச்சும் முறையை மாற்றுவதற்கு முன் மண்ணின் ஈரப்பதத்தைச் சரிபாருங்கள். சிகிச்சை முறையைத் தேர்ந்தெடுக்கும் முன் உள்ளூர் வேளாண் நிபுணரின் ஆலோசனையைப் பெறுங்கள்.",
+          "follow_up_question": "வயலைப் பரிசோதித்தபோது என்ன கவனித்தீர்கள்?"
+        },
+        "kn": {
+          "advice": "ಇದು ಸಂಗ್ರಹಿಸಿದ ಪರಿಶೀಲನಾ ಮಾರ್ಗದರ್ಶನ ಮಾತ್ರ. ರೋಗವನ್ನು ಖಚಿತಪಡಿಸಿಲ್ಲ. ನೀರಾವರಿ ವಿಧಾನವನ್ನು ಬದಲಿಸುವ ಮೊದಲು ಮಣ್ಣಿನ ತೇವಾಂಶವನ್ನು ಪರಿಶೀಲಿಸಿ. ಚಿಕಿತ್ಸಾ ಕ್ರಮ ಆಯ್ಕೆ ಮಾಡುವ ಮೊದಲು ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ.",
+          "follow_up_question": "ಹೊಲವನ್ನು ಪರಿಶೀಲಿಸಿದಾಗ ಏನು ಗಮನಿಸಿದಿರಿ?"
+        }
+      },
+      "localization_review_status": "expert_review_pending"
+    },
+    {
+      "id": "chilli_disease_001",
+      "crop_id": "chilli",
+      "category": "crop_disease",
+      "aliases": {
+        "en": [
+          "chilli",
+          "chillies",
+          "chili",
+          "pepper",
+          "milagai",
+          "menasinakayi"
+        ],
+        "ta": [
+          "மிளகாய்"
+        ],
+        "kn": [
+          "ಮೆಣಸಿನಕಾಯಿ",
+          "ಮೆಣಸು",
+          "ಮೆಣಸಿನ"
+        ]
+      },
+      "source_name": "Tamil Nadu Agricultural University",
+      "source_url": "https://agritech.tnau.ac.in/crop_protection/chilli_pests_diseases.html",
+      "review_status": "source_checked_expert_review_pending",
+      "last_verified": "2026-12-18",
+      "symptoms": [
+        "severe inward curling and puckering of leaves",
+        "stunted, bushy appearance with shortened internodes",
+        "reduced flowering and bud drop"
+      ],
+      "possible_causes": [
+        "Chilli leaf curl virus transmitted by whiteflies (Bemisia tabaci)"
+      ],
+      "verified_facts": [
+        "Chilli leaf curl virus is transmitted persistently by whiteflies.",
+        "Uprooting severely virus-infected plants early reduces secondary spread in the field.",
+        "Yellow sticky traps help monitor whitefly vector pressure."
+      ],
+      "recommended_actions": [
+        "Inspect leaf undersides for whiteflies and check plants for stunted bushy growth.",
+        "Uproot and safely destroy isolated, severely infected plants early.",
+        "Use yellow sticky traps to monitor whiteflies and consult local KVK advisories for vector management."
+      ],
+      "precautions": [
+        "Fungicides do not cure viral infections.",
+        "Do not invent chemical names or dosages."
+      ],
+      "symptom_groups": [
+        [
+          "leaf curl virus",
+          "inward curling",
+          "puckering",
+          "stunted",
+          "bushy",
+          "short internodes",
+          "வைரஸ்",
+          "புதர் போல்",
+          "குட்டை",
+          "ನಂಜಾಣು",
+          "ಪೊದೆ",
+          "ಕುಂಠಿತ"
+        ],
+        [
+          "whitefly",
+          "whiteflies",
+          "வெள்ளை ஈ",
+          "ಬಿಳಿ ನೊಣ"
+        ]
+      ],
+      "region": "India - general guidance",
+      "source_attribution": "TNAU Agritech Portal - Pests and Diseases of Chillies",
+      "offline_guidance": {
+        "en": {
+          "advice": "This is stored observation guidance, not a confirmed diagnosis. Inspect leaf undersides for whiteflies and check plants for stunted bushy growth. Seek local agricultural guidance before choosing treatment.",
+          "follow_up_question": "What did you notice when checking your field?"
+        },
+        "ta": {
+          "advice": "இது சேமிக்கப்பட்ட கண்காணிப்பு வழிகாட்டுதல் மட்டுமே. நோய் உறுதி செய்யப்படவில்லை. இலைகளின் அடிப்பகுதியில் வெள்ளை ஈக்கள் உள்ளனவா, செடிகளின் வளர்ச்சி குன்றியுள்ளதா என்று பாருங்கள். சிகிச்சை முறையைத் தேர்ந்தெடுக்கும் முன் உள்ளூர் வேளாண் நிபுணரின் ஆலோசனையைப் பெறுங்கள்.",
+          "follow_up_question": "வயலைப் பரிசோதித்தபோது என்ன கவனித்தீர்கள்?"
+        },
+        "kn": {
+          "advice": "ಇದು ಸಂಗ್ರಹಿಸಿದ ಪರಿಶೀಲನಾ ಮಾರ್ಗದರ್ಶನ ಮಾತ್ರ. ರೋಗವನ್ನು ಖಚಿತಪಡಿಸಿಲ್ಲ. ಎಲೆಗಳ ಕೆಳಭಾಗದಲ್ಲಿ ಬಿಳಿ ನೊಣಗಳಿವೆಯೇ ಮತ್ತು ಗಿಡಗಳ ಬೆಳವಣಿಗೆ ಕುಂಠಿತವಾಗಿದೆಯೇ ನೋಡಿ. ಚಿಕಿತ್ಸಾ ಕ್ರಮ ಆಯ್ಕೆ ಮಾಡುವ ಮೊದಲು ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ.",
+          "follow_up_question": "ಹೊಲವನ್ನು ಪರಿಶೀಲಿಸಿದಾಗ ಏನು ಗಮನಿಸಿದಿರಿ?"
+        }
+      },
+      "localization_review_status": "expert_review_pending"
+    },
+    {
+      "id": "chilli_pest_001",
+      "crop_id": "chilli",
+      "category": "pest_control",
+      "aliases": {
+        "en": [
+          "chilli",
+          "chillies",
+          "chili",
+          "pepper",
+          "milagai",
+          "menasinakayi"
+        ],
+        "ta": [
+          "மிளகாய்"
+        ],
+        "kn": [
+          "ಮೆಣಸಿನಕಾಯಿ",
+          "ಮೆಣಸು",
+          "ಮೆಣಸಿನ"
+        ]
+      },
+      "source_name": "Tamil Nadu Agricultural University",
+      "source_url": "https://agritech.tnau.ac.in/crop_protection/chilli_pests_diseases.html",
+      "review_status": "source_checked_expert_review_pending",
+      "last_verified": "2026-12-18",
+      "symptoms": [
+        "upward curling and crinkling of tender leaves",
+        "silvery or yellowish streaks on leaves",
+        "brittle buds and flower bud drop"
+      ],
+      "possible_causes": [
+        "Chilli thrips (Scirtothrips dorsalis / Thrips parvispinus)",
+        "Broad mite or sucking pest complex"
+      ],
+      "verified_facts": [
+        "Thrips lacerate tender chilli leaves and cause upward curling and silvery streaks.",
+        "Growing barrier or shade crops such as agathi or maize helps regulate thrips movement.",
+        "Mixed cropping chilli with onion or planting after sorghum increases thrips risk."
+      ],
+      "recommended_actions": [
+        "Inspect tender leaves and flower buds with a hand lens for tiny thrips or mites.",
+        "Check whether leaf margins curl upward (often thrips) or downward (often mites).",
+        "Avoid planting chilli next to onion or immediately after sorghum.",
+        "Consult your local KVK or extension officer for threshold-based IPM or approved control options."
+      ],
+      "precautions": [
+        "Do not confuse thrips/mite damage with viral leaf curl without inspection.",
+        "Do not invent pesticide products or application rates."
+      ],
+      "symptom_groups": [
+        [
+          "thrips",
+          "upward curl",
+          "upward curling",
+          "leaf curl",
+          "curled leaves",
+          "silvery streaks",
+          "crinkled leaves",
+          "இலை சுருட்டல்",
+          "மேல்நோக்கி சுருட்டல்",
+          "இலைப்பேன்",
+          "ಎಲೆ ಸುರುಳಿ",
+          "ನುಸಿ",
+          "ಥ್ರಿಪ್ಸ್"
+        ],
+        [
+          "mites",
+          "downward curl",
+          "bud drop",
+          "flower bud drop",
+          "கீழ்நோக்கி சுருட்டல்",
+          "மொட்டு உதிர்தல்",
+          "ಕೆಳಮುಖ ಸುರುಳಿ",
+          "ಮೊಗ್ಗು ಉದುರುವಿಕೆ"
+        ]
+      ],
+      "region": "India - general guidance",
+      "source_attribution": "TNAU Agritech Portal - Pests and Diseases of Chillies",
+      "offline_guidance": {
+        "en": {
+          "advice": "This is stored observation guidance, not a confirmed diagnosis. Inspect tender leaves and flower buds with a hand lens for tiny thrips or mites. Seek local agricultural guidance before choosing treatment.",
+          "follow_up_question": "What did you notice when checking your field?"
+        },
+        "ta": {
+          "advice": "இது சேமிக்கப்பட்ட கண்காணிப்பு வழிகாட்டுதல் மட்டுமே. நோய் உறுதி செய்யப்படவில்லை. இளம் இலைகளையும் பூ மொட்டுகளையும் பூதக்கண்ணாடி மூலம் பார்த்து சிறிய இலைப்பேன்கள் அல்லது சிலந்திப்பூச்சிகள் உள்ளனவா என்று கவனியுங்கள். சிகிச்சை முறையைத் தேர்ந்தெடுக்கும் முன் உள்ளூர் வேளாண் நிபுணரின் ஆலோசனையைப் பெறுங்கள்.",
+          "follow_up_question": "வயலைப் பரிசோதித்தபோது என்ன கவனித்தீர்கள்?"
+        },
+        "kn": {
+          "advice": "ಇದು ಸಂಗ್ರಹಿಸಿದ ಪರಿಶೀಲನಾ ಮಾರ್ಗದರ್ಶನ ಮಾತ್ರ. ರೋಗವನ್ನು ಖಚಿತಪಡಿಸಿಲ್ಲ. ಕೋಮಲ ಎಲೆಗಳು ಮತ್ತು ಹೂಮೊಗ್ಗುಗಳನ್ನು ಭೂತಗನ್ನಡಿಯಿಂದ ನೋಡಿ ಸಣ್ಣ ಥ್ರಿಪ್ಸ್ ಅಥವಾ ಮೈಟ್ ಕೀಟಗಳಿವೆಯೇ ಪರಿಶೀಲಿಸಿ. ಚಿಕಿತ್ಸಾ ಕ್ರಮ ಆಯ್ಕೆ ಮಾಡುವ ಮೊದಲು ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ.",
+          "follow_up_question": "ಹೊಲವನ್ನು ಪರಿಶೀಲಿಸಿದಾಗ ಏನು ಗಮನಿಸಿದಿರಿ?"
+        }
+      },
+      "localization_review_status": "expert_review_pending"
+    },
+    {
+      "id": "groundnut_disease_001",
+      "crop_id": "groundnut",
+      "category": "crop_disease",
+      "aliases": {
+        "en": [
+          "groundnut",
+          "peanut",
+          "nilakkadala",
+          "verkadalai",
+          "shenga",
+          "nelagadale"
+        ],
+        "ta": [
+          "நிலக்கடலை",
+          "வேர்க்கடலை",
+          "கடலை"
+        ],
+        "kn": [
+          "ಶೇಂಗಾ",
+          "ನೆಲಗಡಲೆ",
+          "ಕಡಲೆಕಾಯಿ"
+        ]
+      },
+      "source_name": "Tamil Nadu Agricultural University",
+      "source_url": "https://agritech.tnau.ac.in/crop_protection/groundnut_pests_diseases.html",
+      "review_status": "source_checked_expert_review_pending",
+      "last_verified": "2026-12-18",
+      "symptoms": [
+        "dark brown leaf spots with yellow halo (early leaf spot)",
+        "darker coalescing black spots causing premature leaf drop (late leaf spot)"
+      ],
+      "possible_causes": [
+        "Tikka early leaf spot (Cercospora arachidicola)",
+        "Tikka late leaf spot (Cercosporidium personatum)"
+      ],
+      "verified_facts": [
+        "Early tikka spots show dark brown lesions with a yellow halo on upper leaf surfaces.",
+        "Late tikka spots are darker and cause premature defoliation if unmanaged.",
+        "Removing infected crop debris and crop rotation reduce primary inoculum carryover."
+      ],
+      "recommended_actions": [
+        "Inspect lower and upper leaves for brown spots with yellow halos or dark coalescing patches.",
+        "Remove infected plant debris after harvest and rotate groundnut with non-host crops.",
+        "Consult a local agricultural extension officer or KVK before applying recommended fungicides."
+      ],
+      "precautions": [
+        "Confirm leaf spot symptoms before spraying.",
+        "Do not invent fungicide names or application rates."
+      ],
+      "symptom_groups": [
+        [
+          "tikka",
+          "leaf spot",
+          "leaf spots",
+          "yellow halo",
+          "dark brown spots",
+          "black spots",
+          "defoliation",
+          "டிக்கா",
+          "இலை புள்ளி",
+          "மஞ்சள் வளையம்",
+          "ಟಿಕ್ಕಾ",
+          "ಎಲೆ ಚುಕ್ಕೆ",
+          "ಕಪ್ಪು ಚುಕ್ಕೆ"
+        ]
+      ],
+      "region": "India - general guidance",
+      "source_attribution": "TNAU Agritech Portal - Pests and Diseases of Groundnut",
+      "offline_guidance": {
+        "en": {
+          "advice": "This is stored observation guidance, not a confirmed diagnosis. Inspect lower and upper leaves for brown spots with yellow halos or dark coalescing patches. Seek local agricultural guidance before choosing treatment.",
+          "follow_up_question": "What did you notice when checking your field?"
+        },
+        "ta": {
+          "advice": "இது சேமிக்கப்பட்ட கண்காணிப்பு வழிகாட்டுதல் மட்டுமே. நோய் உறுதி செய்யப்படவில்லை. கீழ் மற்றும் மேல் இலைகளில் மஞ்சள் வளையத்துடன் கூடிய பழுப்பு நிறப் புள்ளிகள் அல்லது ஒன்றாக இணையும் கரும்புள்ளிகள் உள்ளனவா என்று பாருங்கள். சிகிச்சை முறையைத் தேர்ந்தெடுக்கும் முன் உள்ளூர் வேளாண் நிபுணரின் ஆலோசனையைப் பெறுங்கள்.",
+          "follow_up_question": "வயலைப் பரிசோதித்தபோது என்ன கவனித்தீர்கள்?"
+        },
+        "kn": {
+          "advice": "ಇದು ಸಂಗ್ರಹಿಸಿದ ಪರಿಶೀಲನಾ ಮಾರ್ಗದರ್ಶನ ಮಾತ್ರ. ರೋಗವನ್ನು ಖಚಿತಪಡಿಸಿಲ್ಲ. ಕೆಳಗಿನ ಮತ್ತು ಮೇಲಿನ ಎಲೆಗಳಲ್ಲಿ ಹಳದಿ ವಲಯವಿರುವ ಕಂದು ಚುಕ್ಕೆಗಳು ಅಥವಾ ಒಂದಕ್ಕೊಂದು ಸೇರುವ ಕಪ್ಪು ಚುಕ್ಕೆಗಳಿವೆಯೇ ನೋಡಿ. ಚಿಕಿತ್ಸಾ ಕ್ರಮ ಆಯ್ಕೆ ಮಾಡುವ ಮೊದಲು ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ.",
+          "follow_up_question": "ಹೊಲವನ್ನು ಪರಿಶೀಲಿಸಿದಾಗ ಏನು ಗಮನಿಸಿದಿರಿ?"
+        }
+      },
+      "localization_review_status": "expert_review_pending"
+    },
+    {
+      "id": "groundnut_yield_001",
+      "crop_id": "groundnut",
+      "category": "crop_yield",
+      "aliases": {
+        "en": [
+          "groundnut",
+          "peanut",
+          "nilakkadala",
+          "verkadalai",
+          "shenga",
+          "nelagadale"
+        ],
+        "ta": [
+          "நிலக்கடலை",
+          "வேர்க்கடலை",
+          "கடலை"
+        ],
+        "kn": [
+          "ಶೇಂಗಾ",
+          "ನೆಲಗಡಲೆ",
+          "ಕಡಲೆಕಾಯಿ"
+        ]
+      },
+      "source_name": "Tamil Nadu Agricultural University",
+      "source_url": "https://agritech.tnau.ac.in/agriculture/crop_production_varieties.html",
+      "review_status": "source_checked_expert_review_pending",
+      "last_verified": "2026-12-18",
+      "symptoms": [
+        "poor pod filling",
+        "empty pods",
+        "hard soil during pegging"
+      ],
+      "possible_causes": [
+        "Hard topsoil preventing peg penetration",
+        "Calcium deficiency or moisture stress during pegging and pod filling"
+      ],
+      "verified_facts": [
+        "Groundnut prefers loose, well-drained sandy loam or red soils for peg penetration.",
+        "Moisture stress or soil crusting during pegging reduces pod formation.",
+        "Gypsum and balanced nutrition support proper pod filling when guided by local soil conditions."
+      ],
+      "recommended_actions": [
+        "Check topsoil looseness and moisture around the root zone during pegging.",
+        "Avoid soil disturbance that damages developing pegs after flowering.",
+        "Consult local extension guidance or soil test reports regarding gypsum or micronutrients."
+      ],
+      "precautions": [
+        "Do not apply fertilizer or gypsum quantities without checking soil status.",
+        "Inspect roots for white grub or collar rot before blaming yield solely on soil."
+      ],
+      "symptom_groups": [],
+      "region": "India - general guidance",
+      "source_attribution": "TNAU Agritech Portal - Crop Production",
+      "offline_guidance": {
+        "en": {
+          "advice": "This is stored observation guidance, not a confirmed diagnosis. Check topsoil looseness and moisture around the root zone during pegging. Seek local agricultural guidance before choosing treatment.",
+          "follow_up_question": "What did you notice when checking your field?"
+        },
+        "ta": {
+          "advice": "இது சேமிக்கப்பட்ட கண்காணிப்பு வழிகாட்டுதல் மட்டுமே. நோய் உறுதி செய்யப்படவில்லை. காய்கள் உருவாகத் தொடங்கும் காலத்தில் வேரைச் சுற்றிய மேல் மண் தளர்வாகவும் ஈரமாகவும் உள்ளதா என்று பாருங்கள். சிகிச்சை முறையைத் தேர்ந்தெடுக்கும் முன் உள்ளூர் வேளாண் நிபுணரின் ஆலோசனையைப் பெறுங்கள்.",
+          "follow_up_question": "வயலைப் பரிசோதித்தபோது என்ன கவனித்தீர்கள்?"
+        },
+        "kn": {
+          "advice": "ಇದು ಸಂಗ್ರಹಿಸಿದ ಪರಿಶೀಲನಾ ಮಾರ್ಗದರ್ಶನ ಮಾತ್ರ. ರೋಗವನ್ನು ಖಚಿತಪಡಿಸಿಲ್ಲ. ಕಾಯಿ ಹಿಡಿಯುವ ಹಂತದಲ್ಲಿ ಬೇರುಗಳ ಸುತ್ತ ಮೇಲ್ಮಣ್ಣು ಸಡಿಲವಾಗಿದೆಯೇ ಮತ್ತು ತೇವವಿದೆಯೇ ನೋಡಿ. ಚಿಕಿತ್ಸಾ ಕ್ರಮ ಆಯ್ಕೆ ಮಾಡುವ ಮೊದಲು ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ.",
+          "follow_up_question": "ಹೊಲವನ್ನು ಪರಿಶೀಲಿಸಿದಾಗ ಏನು ಗಮನಿಸಿದಿರಿ?"
+        }
+      },
+      "localization_review_status": "expert_review_pending"
+    },
+    {
+      "id": "maize_pest_001",
+      "crop_id": "maize",
+      "category": "pest_control",
+      "aliases": {
+        "en": [
+          "maize",
+          "corn",
+          "makkacholam",
+          "mekkejola"
+        ],
+        "ta": [
+          "மக்காச்சோளம்",
+          "மக்காசோளம்"
+        ],
+        "kn": [
+          "ಮೆಕ್ಕೆಜೋಳ",
+          "ಮುಸುಕಿನ ಜೋಳ",
+          "ಜೋಳ"
+        ]
+      },
+      "source_name": "Tamil Nadu Agricultural University",
+      "source_url": "https://agritech.tnau.ac.in/crop_protection/maize_pests.html",
+      "review_status": "source_checked_expert_review_pending",
+      "last_verified": "2026-12-18",
+      "symptoms": [
+        "window-pane leaf scraping by young larvae",
+        "ragged holes in whorl leaves with sawdust-like frass",
+        "caterpillars feeding inside the central maize whorl"
+      ],
+      "possible_causes": [
+        "Fall armyworm (Spodoptera frugiperda) infestation",
+        "Maize stem borer or cob borer damage"
+      ],
+      "verified_facts": [
+        "Fall armyworm larvae feed inside the central maize whorl and leave ragged holes and frass.",
+        "Pheromone traps and border crops such as cowpea or sorghum help monitor and intercept pests.",
+        "Early-stage botanical/bio-pesticide interventions are preferred before heavy cob-stage damage."
+      ],
+      "recommended_actions": [
+        "Inspect the central whorl carefully for larvae, egg masses, or fresh sawdust-like frass.",
+        "Hand-pick and destroy visible egg masses and young larvae in small plots.",
+        "Install pheromone traps and consider deep ploughing after harvest to expose pupae.",
+        "Consult your local KVK or agricultural officer before selecting targeted whorl-stage bio-pesticides or insecticides."
+      ],
+      "precautions": [
+        "Confirm whether damage is fall armyworm or stem borer before treatment.",
+        "Avoid indiscriminate broad-spectrum sprays that harm beneficial parasitoids.",
+        "Do not invent chemical names or dosages."
+      ],
+      "symptom_groups": [
+        [
+          "fall armyworm",
+          "armyworm",
+          "whorl damage",
+          "ragged holes",
+          "window pane",
+          "sawdust frass",
+          "frass in whorl",
+          "படைப்புழு",
+          "குருத்து புழு",
+          "ಸೈನಿಕ ಹುಳು",
+          "ಸುಳಿ ಹುಳು"
+        ],
+        [
+          "caterpillar in whorl",
+          "larvae in whorl",
+          "leaf scraping",
+          "குருத்தில் புழு",
+          "ಸುಳಿಯಲ್ಲಿ ಹುಳು"
+        ]
+      ],
+      "region": "India - general guidance",
+      "source_attribution": "TNAU Agritech Portal - Pests of Maize",
+      "offline_guidance": {
+        "en": {
+          "advice": "This is stored observation guidance, not a confirmed diagnosis. Inspect the central whorl carefully for larvae, egg masses, or fresh sawdust-like frass. Seek local agricultural guidance before choosing treatment.",
+          "follow_up_question": "What did you notice when checking your field?"
+        },
+        "ta": {
+          "advice": "இது சேமிக்கப்பட்ட கண்காணிப்பு வழிகாட்டுதல் மட்டுமே. நோய் உறுதி செய்யப்படவில்லை. செடியின் நடுவில் சுருண்டுள்ள இலைகளில் புழுக்கள், முட்டைக் கூட்டங்கள் அல்லது மரத்தூள் போன்ற புதிய கழிவுகள் உள்ளனவா என்று பாருங்கள். சிகிச்சை முறையைத் தேர்ந்தெடுக்கும் முன் உள்ளூர் வேளாண் நிபுணரின் ஆலோசனையைப் பெறுங்கள்.",
+          "follow_up_question": "வயலைப் பரிசோதித்தபோது என்ன கவனித்தீர்கள்?"
+        },
+        "kn": {
+          "advice": "ಇದು ಸಂಗ್ರಹಿಸಿದ ಪರಿಶೀಲನಾ ಮಾರ್ಗದರ್ಶನ ಮಾತ್ರ. ರೋಗವನ್ನು ಖಚಿತಪಡಿಸಿಲ್ಲ. ಗಿಡದ ಮಧ್ಯದ ಸುರುಳಿಯಾದ ಎಲೆಗಳಲ್ಲಿ ಹುಳುಗಳು, ಮೊಟ್ಟೆಗಳ ಗುಂಪುಗಳು ಅಥವಾ ಮರದ ಪುಡಿಯಂತಹ ಹೊಸ ಕೀಟ ತ್ಯಾಜ್ಯವಿದೆಯೇ ನೋಡಿ. ಚಿಕಿತ್ಸಾ ಕ್ರಮ ಆಯ್ಕೆ ಮಾಡುವ ಮೊದಲು ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ.",
+          "follow_up_question": "ಹೊಲವನ್ನು ಪರಿಶೀಲಿಸಿದಾಗ ಏನು ಗಮನಿಸಿದಿರಿ?"
+        }
+      },
+      "localization_review_status": "expert_review_pending"
+    },
+    {
+      "id": "maize_yield_001",
+      "crop_id": "maize",
+      "category": "crop_yield",
+      "aliases": {
+        "en": [
+          "maize",
+          "corn",
+          "makkacholam",
+          "mekkejola"
+        ],
+        "ta": [
+          "மக்காச்சோளம்",
+          "மக்காசோளம்"
+        ],
+        "kn": [
+          "ಮೆಕ್ಕೆಜೋಳ",
+          "ಮುಸುಕಿನ ಜೋಳ",
+          "ಜೋಳ"
+        ]
+      },
+      "source_name": "Tamil Nadu Agricultural University",
+      "source_url": "https://agritech.tnau.ac.in/agriculture/crop_production_varieties.html",
+      "review_status": "source_checked_expert_review_pending",
+      "last_verified": "2026-12-18",
+      "symptoms": [
+        "poor cob filling",
+        "small cobs",
+        "reduced maize yield"
+      ],
+      "possible_causes": [
+        "Moisture stress during tasseling and silking",
+        "Overcrowding or uneven plant spacing",
+        "Nutrient deficiency"
+      ],
+      "verified_facts": [
+        "Tasseling, silking, and grain filling are highly sensitive to moisture stress in maize.",
+        "Proper row and plant spacing supports sunlight interception and cob development.",
+        "Balanced soil-test-based nutrition improves cob size and grain set."
+      ],
+      "recommended_actions": [
+        "Check soil moisture and avoid water stress during tasseling and silking.",
+        "Inspect cobs and whorls for hidden borer or armyworm damage.",
+        "Base fertilizer decisions on soil test results and crop stage."
+      ],
+      "precautions": [
+        "Do not apply excessive fertilizers without soil assessment.",
+        "Avoid waterlogging in poorly drained maize fields."
+      ],
+      "symptom_groups": [],
+      "region": "India - general guidance",
+      "source_attribution": "TNAU Agritech Portal - Crop Production",
+      "offline_guidance": {
+        "en": {
+          "advice": "This is stored observation guidance, not a confirmed diagnosis. Inspect cobs and whorls for hidden borer or armyworm damage. Seek local agricultural guidance before choosing treatment.",
+          "follow_up_question": "What did you notice when checking your field?"
+        },
+        "ta": {
+          "advice": "இது சேமிக்கப்பட்ட கண்காணிப்பு வழிகாட்டுதல் மட்டுமே. நோய் உறுதி செய்யப்படவில்லை. மக்காச்சோளக் கதிர்களிலும் நடுவில் சுருண்ட இலைகளிலும் தண்டுத்துளைப்பான் அல்லது படைப்புழு சேதம் உள்ளதா என்று பாருங்கள். சிகிச்சை முறையைத் தேர்ந்தெடுக்கும் முன் உள்ளூர் வேளாண் நிபுணரின் ஆலோசனையைப் பெறுங்கள்.",
+          "follow_up_question": "வயலைப் பரிசோதித்தபோது என்ன கவனித்தீர்கள்?"
+        },
+        "kn": {
+          "advice": "ಇದು ಸಂಗ್ರಹಿಸಿದ ಪರಿಶೀಲನಾ ಮಾರ್ಗದರ್ಶನ ಮಾತ್ರ. ರೋಗವನ್ನು ಖಚಿತಪಡಿಸಿಲ್ಲ. ಮೆಕ್ಕೆಜೋಳದ ತೆನೆಗಳು ಮತ್ತು ಸುರುಳಿಯಾದ ಎಲೆಗಳಲ್ಲಿ ಕಾಂಡ ಕೊರೆಯುವ ಹುಳು ಅಥವಾ ಸೈನಿಕ ಹುಳುವಿನ ಹಾನಿಯಿದೆಯೇ ನೋಡಿ. ಚಿಕಿತ್ಸಾ ಕ್ರಮ ಆಯ್ಕೆ ಮಾಡುವ ಮೊದಲು ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ.",
+          "follow_up_question": "ಹೊಲವನ್ನು ಪರಿಶೀಲಿಸಿದಾಗ ಏನು ಗಮನಿಸಿದಿರಿ?"
+        }
+      },
+      "localization_review_status": "expert_review_pending"
+    },
+    {
+      "id": "pigeon_pea_pest_001",
+      "crop_id": "pigeon_pea",
+      "category": "pest_control",
+      "aliases": {
+        "en": [
+          "pigeon pea",
+          "pigeonpea",
+          "redgram",
+          "red gram",
+          "tur",
+          "toor",
+          "thuvarai",
+          "togari"
+        ],
+        "ta": [
+          "துவரை",
+          "துவரம்"
+        ],
+        "kn": [
+          "ತೊಗರಿ",
+          "ತೊಗರಿಬೇಳೆ"
+        ]
+      },
+      "source_name": "Tamil Nadu Agricultural University",
+      "source_url": "https://agritech.tnau.ac.in/crop_protection/redgram_pests_diseases.html",
+      "review_status": "source_checked_expert_review_pending",
+      "last_verified": "2026-12-18",
+      "symptoms": [
+        "round boreholes in developing pods with larvae feeding inside",
+        "flowers, buds, and pods webbed together by larvae"
+      ],
+      "possible_causes": [
+        "Gram pod borer (Helicoverpa armigera)",
+        "Spotted pod borer (Maruca vitrata)"
+      ],
+      "verified_facts": [
+        "Helicoverpa larvae chew round boreholes into pods and feed on developing seeds.",
+        "Maruca larvae web flowers, buds, and pods together and feed inside.",
+        "Pheromone traps, bird perches, and border crops like maize or sunflower support IPM."
+      ],
+      "recommended_actions": [
+        "Inspect flower clusters for webbing and developing pods for round boreholes.",
+        "Install pod borer pheromone traps and erect bird perches in the field.",
+        "Consult your local KVK or extension officer before applying biological agents (such as HaNPV or Bt) or threshold-based insecticides."
+      ],
+      "precautions": [
+        "Confirm whether gram pod borer or spotted pod borer is dominant before selecting control measures.",
+        "Do not invent pesticide products or spray dosages."
+      ],
+      "symptom_groups": [
+        [
+          "pod borer",
+          "holes in pods",
+          "pod holes",
+          "boreholes",
+          "caterpillars on pods",
+          "காய் துளைப்பான்",
+          "காய்களில் துளைகள்",
+          "காய்களில் புழு",
+          "ಕಾಯಿ ಕೊರಕ",
+          "ಕಾಯಿಗಳಲ್ಲಿ ರಂಧ್ರಗಳು",
+          "ಕಾಯಿ ಹುಳು"
+        ],
+        [
+          "webbed flowers",
+          "webbed pods",
+          "flower webbing",
+          "maruca",
+          "பூக்களில் வலை",
+          "ಹೂವುಗಳಲ್ಲಿ ಬಲೆ"
+        ]
+      ],
+      "region": "India - general guidance",
+      "source_attribution": "TNAU Agritech Portal - Pests and Diseases of Redgram",
+      "offline_guidance": {
+        "en": {
+          "advice": "This is stored observation guidance, not a confirmed diagnosis. Inspect flower clusters for webbing and developing pods for round boreholes. Seek local agricultural guidance before choosing treatment.",
+          "follow_up_question": "What did you notice when checking your field?"
+        },
+        "ta": {
+          "advice": "இது சேமிக்கப்பட்ட கண்காணிப்பு வழிகாட்டுதல் மட்டுமே. நோய் உறுதி செய்யப்படவில்லை. பூங்கொத்துகளில் வலை போன்ற அமைப்புகளும் வளரும் காய்களில் வட்டத் துளைகளும் உள்ளனவா என்று பாருங்கள். சிகிச்சை முறையைத் தேர்ந்தெடுக்கும் முன் உள்ளூர் வேளாண் நிபுணரின் ஆலோசனையைப் பெறுங்கள்.",
+          "follow_up_question": "வயலைப் பரிசோதித்தபோது என்ன கவனித்தீர்கள்?"
+        },
+        "kn": {
+          "advice": "ಇದು ಸಂಗ್ರಹಿಸಿದ ಪರಿಶೀಲನಾ ಮಾರ್ಗದರ್ಶನ ಮಾತ್ರ. ರೋಗವನ್ನು ಖಚಿತಪಡಿಸಿಲ್ಲ. ಹೂವಿನ ಗೊಂಚಲುಗಳಲ್ಲಿ ಜಾಲಗಳು ಮತ್ತು ಬೆಳೆಯುತ್ತಿರುವ ಕಾಯಿಗಳಲ್ಲಿ ದುಂಡಗಿನ ರಂಧ್ರಗಳಿವೆಯೇ ನೋಡಿ. ಚಿಕಿತ್ಸಾ ಕ್ರಮ ಆಯ್ಕೆ ಮಾಡುವ ಮೊದಲು ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ.",
+          "follow_up_question": "ಹೊಲವನ್ನು ಪರಿಶೀಲಿಸಿದಾಗ ಏನು ಗಮನಿಸಿದಿರಿ?"
+        }
+      },
+      "localization_review_status": "expert_review_pending"
+    },
+    {
+      "id": "pigeon_pea_yield_001",
+      "crop_id": "pigeon_pea",
+      "category": "crop_yield",
+      "aliases": {
+        "en": [
+          "pigeon pea",
+          "pigeonpea",
+          "redgram",
+          "red gram",
+          "tur",
+          "toor",
+          "thuvarai",
+          "togari"
+        ],
+        "ta": [
+          "துவரை",
+          "துவரம்"
+        ],
+        "kn": [
+          "ತೊಗರಿ",
+          "ತೊಗರಿಬೇಳೆ"
+        ]
+      },
+      "source_name": "Tamil Nadu Agricultural University",
+      "source_url": "https://agritech.tnau.ac.in/agriculture/crop_production_varieties.html",
+      "review_status": "source_checked_expert_review_pending",
+      "last_verified": "2026-12-18",
+      "symptoms": [
+        "flower drop",
+        "poor pod setting",
+        "low redgram yield"
+      ],
+      "possible_causes": [
+        "Moisture stress or sudden temperature extremes during flowering",
+        "Pod borer or flower-feeding insect damage",
+        "Drainage issues or waterlogging"
+      ],
+      "verified_facts": [
+        "Pigeon pea is sensitive to waterlogging and severe moisture stress during flowering.",
+        "Flower drop can be caused by both environmental stress and insect damage.",
+        "Good drainage and timely pest scouting help protect pod retention."
+      ],
+      "recommended_actions": [
+        "Inspect dropped buds and flowers for insect feeding or webbing.",
+        "Check field drainage and soil moisture during flowering and pod initiation.",
+        "Seek local agricultural extension advice before using any foliar nutrient or hormone spray."
+      ],
+      "precautions": [
+        "Do not apply unverified hormone sprays or chemical doses.",
+        "Do not assume all flower drop is caused by pests without inspection."
+      ],
+      "symptom_groups": [],
+      "region": "India - general guidance",
+      "source_attribution": "TNAU Agritech Portal - Crop Production",
+      "offline_guidance": {
+        "en": {
+          "advice": "This is stored observation guidance, not a confirmed diagnosis. Inspect dropped buds and flowers for insect feeding or webbing. Seek local agricultural guidance before choosing treatment.",
+          "follow_up_question": "What did you notice when checking your field?"
+        },
+        "ta": {
+          "advice": "இது சேமிக்கப்பட்ட கண்காணிப்பு வழிகாட்டுதல் மட்டுமே. நோய் உறுதி செய்யப்படவில்லை. உதிர்ந்த மொட்டுகளிலும் பூக்களிலும் பூச்சிகள் தின்ற அடையாளங்கள் அல்லது வலைகள் உள்ளனவா என்று பாருங்கள். சிகிச்சை முறையைத் தேர்ந்தெடுக்கும் முன் உள்ளூர் வேளாண் நிபுணரின் ஆலோசனையைப் பெறுங்கள்.",
+          "follow_up_question": "வயலைப் பரிசோதித்தபோது என்ன கவனித்தீர்கள்?"
+        },
+        "kn": {
+          "advice": "ಇದು ಸಂಗ್ರಹಿಸಿದ ಪರಿಶೀಲನಾ ಮಾರ್ಗದರ್ಶನ ಮಾತ್ರ. ರೋಗವನ್ನು ಖಚಿತಪಡಿಸಿಲ್ಲ. ಉದುರಿದ ಮೊಗ್ಗುಗಳು ಮತ್ತು ಹೂವುಗಳಲ್ಲಿ ಕೀಟಗಳು ತಿಂದ ಗುರುತುಗಳು ಅಥವಾ ಜಾಲಗಳಿವೆಯೇ ನೋಡಿ. ಚಿಕಿತ್ಸಾ ಕ್ರಮ ಆಯ್ಕೆ ಮಾಡುವ ಮೊದಲು ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ.",
+          "follow_up_question": "ಹೊಲವನ್ನು ಪರಿಶೀಲಿಸಿದಾಗ ಏನು ಗಮನಿಸಿದಿರಿ?"
+        }
+      },
+      "localization_review_status": "expert_review_pending"
+    },
+    {
+      "id": "ragi_disease_001",
+      "crop_id": "ragi",
+      "category": "crop_disease",
+      "aliases": {
+        "en": [
+          "ragi",
+          "finger millet",
+          "kezhvaragu"
+        ],
+        "ta": [
+          "ராகி",
+          "கேழ்வரகு",
+          "கேப்பை"
+        ],
+        "kn": [
+          "ರಾಗಿ"
+        ]
+      },
+      "source_name": "Tamil Nadu Agricultural University",
+      "source_url": "https://agritech.tnau.ac.in/crop_protection/ragi_diseases.html",
+      "review_status": "source_checked_expert_review_pending",
+      "last_verified": "2026-12-18",
+      "symptoms": [
+        "spindle-shaped brown spots on ragi leaves",
+        "darkening and breaking of the earhead neck",
+        "chaffy or poorly filled fingers in the earhead"
+      ],
+      "possible_causes": [
+        "Ragi blast (Pyricularia grisea) affecting leaf, neck, or finger",
+        "Humid weather and dense crop canopy"
+      ],
+      "verified_facts": [
+        "Ragi blast can infect leaves, the earhead neck, and developing fingers.",
+        "Neck and finger blast reduce grain filling and cause chaffy earheads.",
+        "Seed treatment and clean cultivation reduce early disease buildup."
+      ],
+      "recommended_actions": [
+        "Inspect leaves, neck below the earhead, and fingers for dark brown lesions.",
+        "Avoid excessive nitrogen application and maintain recommended spacing.",
+        "Remove severely affected plant debris after harvest.",
+        "Consult a local KVK or agricultural officer before using any fungicide spray."
+      ],
+      "precautions": [
+        "Do not treat every leaf spot as blast without field verification.",
+        "Do not invent chemical names or dosages."
+      ],
+      "symptom_groups": [
+        [
+          "blast",
+          "spindle spots",
+          "brown spots",
+          "leaf spots",
+          "neck blast",
+          "finger blast",
+          "குலை நோய்",
+          "இலை புள்ளி",
+          "ಬೆಂಕಿ ರೋಗ",
+          "ಕತ್ತು ಬೆಂಕಿ ರೋಗ",
+          "ಎಲೆ ಚುಕ್ಕೆ"
+        ],
+        [
+          "chaffy grains",
+          "dried earhead",
+          "broken neck",
+          "காய்ந்த கதிர்",
+          "ತೆನೆ ಒಣಗುವಿಕೆ"
+        ]
+      ],
+      "region": "India - general guidance",
+      "source_attribution": "TNAU Agritech Portal - Ragi Diseases",
+      "offline_guidance": {
+        "en": {
+          "advice": "This is stored observation guidance, not a confirmed diagnosis. Inspect leaves, neck below the earhead, and fingers for dark brown lesions. Seek local agricultural guidance before choosing treatment.",
+          "follow_up_question": "What did you notice when checking your field?"
+        },
+        "ta": {
+          "advice": "இது சேமிக்கப்பட்ட கண்காணிப்பு வழிகாட்டுதல் மட்டுமே. நோய் உறுதி செய்யப்படவில்லை. ராகி இலைகளிலும் கதிருக்குக் கீழுள்ள பகுதியிலும் கதிரின் விரல் போன்ற பகுதிகளிலும் கரும்பழுப்பு நிறத் தழும்புகள் உள்ளனவா என்று பாருங்கள். சிகிச்சை முறையைத் தேர்ந்தெடுக்கும் முன் உள்ளூர் வேளாண் நிபுணரின் ஆலோசனையைப் பெறுங்கள்.",
+          "follow_up_question": "வயலைப் பரிசோதித்தபோது என்ன கவனித்தீர்கள்?"
+        },
+        "kn": {
+          "advice": "ಇದು ಸಂಗ್ರಹಿಸಿದ ಪರಿಶೀಲನಾ ಮಾರ್ಗದರ್ಶನ ಮಾತ್ರ. ರೋಗವನ್ನು ಖಚಿತಪಡಿಸಿಲ್ಲ. ರಾಗಿ ಎಲೆಗಳು, ತೆನೆಯ ಕೆಳಗಿನ ಕುತ್ತಿಗೆ ಭಾಗ ಮತ್ತು ತೆನೆಯ ಬೆರಳುಗಳಂತಹ ಭಾಗಗಳಲ್ಲಿ ಗಾಢ ಕಂದು ಕಲೆಗಳಿವೆಯೇ ನೋಡಿ. ಚಿಕಿತ್ಸಾ ಕ್ರಮ ಆಯ್ಕೆ ಮಾಡುವ ಮೊದಲು ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ.",
+          "follow_up_question": "ಹೊಲವನ್ನು ಪರಿಶೀಲಿಸಿದಾಗ ಏನು ಗಮನಿಸಿದಿರಿ?"
+        }
+      },
+      "localization_review_status": "expert_review_pending"
+    },
+    {
+      "id": "ragi_pest_001",
+      "crop_id": "ragi",
+      "category": "pest_control",
+      "aliases": {
+        "en": [
+          "ragi",
+          "finger millet",
+          "kezhvaragu"
+        ],
+        "ta": [
+          "ராகி",
+          "கேழ்வரகு",
+          "கேப்பை"
+        ],
+        "kn": [
+          "ರಾಗಿ"
+        ]
+      },
+      "source_name": "Tamil Nadu Agricultural University",
+      "source_url": "https://agritech.tnau.ac.in/crop_protection/ragi_pests.html",
+      "review_status": "source_checked_expert_review_pending",
+      "last_verified": "2026-12-18",
+      "symptoms": [
+        "drying of central shoot (dead heart)",
+        "caterpillar feeding on leaves or central whorl"
+      ],
+      "possible_causes": [
+        "Pink stem borer infestation",
+        "Armyworm or leaf-eating caterpillar feeding"
+      ],
+      "verified_facts": [
+        "Stem borer larvae bore into ragi stems and cause central shoot drying.",
+        "Early detection of egg masses and young caterpillars reduces defoliation.",
+        "Deep ploughing after harvest exposes soil-dwelling pupae."
+      ],
+      "recommended_actions": [
+        "Inspect central shoots for dead hearts and check leaf undersides for caterpillars or egg masses.",
+        "Pull out and destroy dead-heart affected tillers early.",
+        "Check with a local agricultural extension officer for suitable IPM or bio-pesticide options."
+      ],
+      "precautions": [
+        "Confirm the pest species before choosing any treatment.",
+        "Do not invent insecticide products or spray rates."
+      ],
+      "symptom_groups": [
+        [
+          "dead heart",
+          "pink stem borer",
+          "stem borer",
+          "shoot damage",
+          "தண்டு துளைப்பான்",
+          "குருத்து வாடல்",
+          "ಕಾಂಡ ಕೊರಕ",
+          "ಸುಳಿ ಒಣಗುವಿಕೆ"
+        ],
+        [
+          "leaf eating caterpillar",
+          "armyworm",
+          "chewed leaves",
+          "whorl damage",
+          "படைப்புழு",
+          "இலை கடிக்கும் புழு",
+          "ಸೈನಿಕ ಹುಳು",
+          "ಎಲೆ ತಿನ್ನುವ ಹುಳು"
+        ]
+      ],
+      "region": "India - general guidance",
+      "source_attribution": "TNAU Agritech Portal - Pests of Ragi",
+      "offline_guidance": {
+        "en": {
+          "advice": "This is stored observation guidance, not a confirmed diagnosis. Inspect central shoots for dead hearts and check leaf undersides for caterpillars or egg masses. Seek local agricultural guidance before choosing treatment.",
+          "follow_up_question": "What did you notice when checking your field?"
+        },
+        "ta": {
+          "advice": "இது சேமிக்கப்பட்ட கண்காணிப்பு வழிகாட்டுதல் மட்டுமே. நோய் உறுதி செய்யப்படவில்லை. நடுத் தளிர்கள் வாடி இறந்துள்ளனவா, இலைகளின் கீழ்ப்பகுதியில் புழுக்கள் அல்லது முட்டைக் கூட்டங்கள் உள்ளனவா என்று பாருங்கள். சிகிச்சை முறையைத் தேர்ந்தெடுக்கும் முன் உள்ளூர் வேளாண் நிபுணரின் ஆலோசனையைப் பெறுங்கள்.",
+          "follow_up_question": "வயலைப் பரிசோதித்தபோது என்ன கவனித்தீர்கள்?"
+        },
+        "kn": {
+          "advice": "ಇದು ಸಂಗ್ರಹಿಸಿದ ಪರಿಶೀಲನಾ ಮಾರ್ಗದರ್ಶನ ಮಾತ್ರ. ರೋಗವನ್ನು ಖಚಿತಪಡಿಸಿಲ್ಲ. ಮಧ್ಯದ ಚಿಗುರುಗಳು ಒಣಗಿದೆಯೇ ಮತ್ತು ಎಲೆಗಳ ಕೆಳಭಾಗದಲ್ಲಿ ಮರಿಹುಳುಗಳು ಅಥವಾ ಮೊಟ್ಟೆಗಳ ಗುಂಪುಗಳಿವೆಯೇ ನೋಡಿ. ಚಿಕಿತ್ಸಾ ಕ್ರಮ ಆಯ್ಕೆ ಮಾಡುವ ಮೊದಲು ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ.",
+          "follow_up_question": "ಹೊಲವನ್ನು ಪರಿಶೀಲಿಸಿದಾಗ ಏನು ಗಮನಿಸಿದಿರಿ?"
+        }
+      },
+      "localization_review_status": "expert_review_pending"
+    },
+    {
+      "id": "ragi_yield_001",
+      "crop_id": "ragi",
+      "category": "crop_yield",
+      "aliases": {
+        "en": [
+          "ragi",
+          "finger millet",
+          "kezhvaragu"
+        ],
+        "ta": [
+          "ராகி",
+          "கேழ்வரகு",
+          "கேப்பை"
+        ],
+        "kn": [
+          "ರಾಗಿ"
+        ]
+      },
+      "source_name": "Tamil Nadu Agricultural University",
+      "source_url": "https://agritech.tnau.ac.in/agriculture/crop_production_varieties.html",
+      "review_status": "source_checked_expert_review_pending",
+      "last_verified": "2026-12-18",
+      "symptoms": [
+        "low yield in ragi",
+        "poor earhead development",
+        "rainfed millet stress"
+      ],
+      "possible_causes": [
+        "Moisture stress during flowering and grain filling",
+        "Suboptimal plant population or nutrient imbalance"
+      ],
+      "verified_facts": [
+        "Ragi is cultivated under both rainfed and irrigated conditions across multiple seasons.",
+        "Intercropping ragi with pigeon pea (redgram) or field beans helps stabilize rainfed farm returns.",
+        "Balanced nutrition based on soil testing supports uniform tillering and grain filling."
+      ],
+      "recommended_actions": [
+        "Check soil moisture and weeding status, especially during early establishment and flowering.",
+        "Consider soil testing before applying nutrients.",
+        "Evaluate intercropping ragi with pulses like pigeon pea in rainfed fields with local extension advice."
+      ],
+      "precautions": [
+        "Do not apply blanket chemical fertilizer doses without soil or crop-stage assessment.",
+        "Adapt variety selection to local seasonal rainfall patterns."
+      ],
+      "symptom_groups": [],
+      "region": "India - general guidance",
+      "source_attribution": "TNAU Agritech Portal - Crop Production",
+      "offline_guidance": {
+        "en": {
+          "advice": "This is stored observation guidance, not a confirmed diagnosis. Check soil moisture and weeding status, especially during early establishment and flowering. Seek local agricultural guidance before choosing treatment.",
+          "follow_up_question": "What did you notice when checking your field?"
+        },
+        "ta": {
+          "advice": "இது சேமிக்கப்பட்ட கண்காணிப்பு வழிகாட்டுதல் மட்டுமே. நோய் உறுதி செய்யப்படவில்லை. குறிப்பாக ஆரம்ப வளர்ச்சியிலும் பூக்கும் காலத்திலும் மண்ணின் ஈரப்பதத்தையும் களைகளின் நிலையையும் பாருங்கள். சிகிச்சை முறையைத் தேர்ந்தெடுக்கும் முன் உள்ளூர் வேளாண் நிபுணரின் ஆலோசனையைப் பெறுங்கள்.",
+          "follow_up_question": "வயலைப் பரிசோதித்தபோது என்ன கவனித்தீர்கள்?"
+        },
+        "kn": {
+          "advice": "ಇದು ಸಂಗ್ರಹಿಸಿದ ಪರಿಶೀಲನಾ ಮಾರ್ಗದರ್ಶನ ಮಾತ್ರ. ರೋಗವನ್ನು ಖಚಿತಪಡಿಸಿಲ್ಲ. ವಿಶೇಷವಾಗಿ ಆರಂಭಿಕ ಬೆಳವಣಿಗೆ ಮತ್ತು ಹೂ ಬಿಡುವ ಹಂತದಲ್ಲಿ ಮಣ್ಣಿನ ತೇವಾಂಶ ಹಾಗೂ ಕಳೆಗಳ ಸ್ಥಿತಿಯನ್ನು ಪರಿಶೀಲಿಸಿ. ಚಿಕಿತ್ಸಾ ಕ್ರಮ ಆಯ್ಕೆ ಮಾಡುವ ಮೊದಲು ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ.",
+          "follow_up_question": "ಹೊಲವನ್ನು ಪರಿಶೀಲಿಸಿದಾಗ ಏನು ಗಮನಿಸಿದಿರಿ?"
+        }
+      },
+      "localization_review_status": "expert_review_pending"
+    },
+    {
+      "id": "rice_disease_001",
+      "crop_id": "rice",
+      "category": "crop_disease",
+      "aliases": {
+        "en": [
+          "rice",
+          "paddy",
+          "nel",
+          "bhatta"
+        ],
+        "ta": [
+          "நெல்",
+          "நெல்லு",
+          "நெற்பயிர்"
+        ],
+        "kn": [
+          "ಭತ್ತ",
+          "ಅಕ್ಕಿ ಬೆಳೆ"
+        ]
+      },
+      "source_name": "Tamil Nadu Agricultural University",
+      "source_url": "https://agritech.tnau.ac.in/crop_protection/rice/rice_blast.html",
+      "review_status": "source_checked_expert_review_pending",
+      "last_verified": "2026-12-18",
+      "symptoms": [
+        "spindle-shaped leaf spots with gray-white centers and dark brown margins",
+        "burnt field appearance under severe infection",
+        "dark lesions on stem nodes or panicle neck"
+      ],
+      "possible_causes": [
+        "Rice blast (Magnaporthe oryzae / Pyricularia oryzae)",
+        "Excess nitrogen application combined with humid conditions"
+      ],
+      "verified_facts": [
+        "Rice blast produces spindle-shaped lesions with gray-white centers and dark brown margins.",
+        "Excessive nitrogen fertilizer increases susceptibility to rice blast.",
+        "Destroying infected crop stubble and grassy weed hosts reduces carryover."
+      ],
+      "recommended_actions": [
+        "Inspect leaves, nodes, and panicle necks for spindle-shaped lesions.",
+        "Avoid excessive nitrogen top-dressing and split nitrogen applications based on Leaf Color Chart observations.",
+        "Remove infected stubble and weed hosts after harvest.",
+        "Consult a local agricultural extension officer or KVK before applying recommended systemic fungicides."
+      ],
+      "precautions": [
+        "Do not apply extra nitrogen fertilizer when blast symptoms are present.",
+        "Do not invent fungicide names or application dosages.",
+        "Prefer resistant regional varieties in future seasons."
+      ],
+      "symptom_groups": [
+        [
+          "blast",
+          "spindle spots",
+          "diamond spots",
+          "gray center",
+          "burnt appearance",
+          "leaf spots",
+          "குலை நோய்",
+          "இலை புள்ளி",
+          "ಬೆಂಕಿ ರೋಗ",
+          "ಎಲೆ ಚುಕ್ಕೆ"
+        ],
+        [
+          "neck rot",
+          "panicle blast",
+          "node rot",
+          "கழுத்து குலை",
+          "ಕುತ್ತಿಗೆ ಕೊಳೆತ"
+        ]
+      ],
+      "region": "India - general guidance",
+      "source_attribution": "TNAU Agritech Portal - Rice Blast",
+      "offline_guidance": {
+        "en": {
+          "advice": "This is stored observation guidance, not a confirmed diagnosis. Inspect leaves, nodes, and panicle necks for spindle-shaped lesions. Seek local agricultural guidance before choosing treatment.",
+          "follow_up_question": "What did you notice when checking your field?"
+        },
+        "ta": {
+          "advice": "இது சேமிக்கப்பட்ட கண்காணிப்பு வழிகாட்டுதல் மட்டுமே. நோய் உறுதி செய்யப்படவில்லை. நெல் இலைகளிலும் தண்டுக் கணுக்களிலும் கதிரின் கழுத்துப் பகுதியிலும் நடுவில் அகன்ற நீள்வடிவத் தழும்புகள் உள்ளனவா என்று பாருங்கள். சிகிச்சை முறையைத் தேர்ந்தெடுக்கும் முன் உள்ளூர் வேளாண் நிபுணரின் ஆலோசனையைப் பெறுங்கள்.",
+          "follow_up_question": "வயலைப் பரிசோதித்தபோது என்ன கவனித்தீர்கள்?"
+        },
+        "kn": {
+          "advice": "ಇದು ಸಂಗ್ರಹಿಸಿದ ಪರಿಶೀಲನಾ ಮಾರ್ಗದರ್ಶನ ಮಾತ್ರ. ರೋಗವನ್ನು ಖಚಿತಪಡಿಸಿಲ್ಲ. ಭತ್ತದ ಎಲೆಗಳು, ಕಾಂಡದ ಗಂಟುಗಳು ಮತ್ತು ತೆನೆಯ ಕುತ್ತಿಗೆ ಭಾಗದಲ್ಲಿ ಮಧ್ಯದಲ್ಲಿ ಅಗಲವಾದ ಉದ್ದನೆಯ ಕಲೆಗಳಿವೆಯೇ ನೋಡಿ. ಚಿಕಿತ್ಸಾ ಕ್ರಮ ಆಯ್ಕೆ ಮಾಡುವ ಮೊದಲು ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ.",
+          "follow_up_question": "ಹೊಲವನ್ನು ಪರಿಶೀಲಿಸಿದಾಗ ಏನು ಗಮನಿಸಿದಿರಿ?"
+        }
+      },
+      "localization_review_status": "expert_review_pending"
+    },
+    {
+      "id": "rice_irrigation_001",
+      "crop_id": "rice",
+      "category": "irrigation",
+      "aliases": {
+        "en": [
+          "rice",
+          "paddy",
+          "nel",
+          "bhatta"
+        ],
+        "ta": [
+          "நெல்",
+          "நெல்லு",
+          "நெற்பயிர்"
+        ],
+        "kn": [
+          "ಭತ್ತ",
+          "ಅಕ್ಕಿ ಬೆಳೆ"
+        ]
+      },
+      "source_name": "Tamil Nadu Agricultural University",
+      "source_url": "https://agritech.tnau.ac.in/agriculture/crop_production_varieties.html",
+      "review_status": "source_checked_expert_review_pending",
+      "last_verified": "2026-12-18",
+      "symptoms": [
+        "water management in paddy",
+        "irrigation scheduling for rice",
+        "stagnant water or moisture stress"
+      ],
+      "possible_causes": [
+        "Moisture stress at critical reproductive stages",
+        "Excessive continuous deep submergence"
+      ],
+      "verified_facts": [
+        "Panicle initiation, booting, heading, and flowering are critical moisture-sensitive stages in rice.",
+        "Alternate wetting and drying (AWD) under SRI saves water while supporting root growth.",
+        "Continuous stagnant water can reduce root aeration and favor certain pests."
+      ],
+      "recommended_actions": [
+        "Check actual field water depth and soil wetness before irrigating.",
+        "Avoid moisture stress during panicle initiation, booting, heading, and flowering.",
+        "Consider alternate wetting and drying where soil drainage and canal schedules allow."
+      ],
+      "precautions": [
+        "Do not follow fixed irrigation dates without checking standing water and rainfall.",
+        "Ensure proper drainage if water remains stagnant for extended periods."
+      ],
+      "symptom_groups": [],
+      "region": "India - general guidance",
+      "source_attribution": "TNAU Agritech Portal - Crop Production",
+      "offline_guidance": {
+        "en": {
+          "advice": "This is stored observation guidance, not a confirmed diagnosis. Check actual field water depth and soil wetness before irrigating. Seek local agricultural guidance before choosing treatment.",
+          "follow_up_question": "What did you notice when checking your field?"
+        },
+        "ta": {
+          "advice": "இது சேமிக்கப்பட்ட கண்காணிப்பு வழிகாட்டுதல் மட்டுமே. நோய் உறுதி செய்யப்படவில்லை. நீர் பாய்ச்சுவதற்கு முன் வயலில் தேங்கியுள்ள நீரின் ஆழத்தையும் மண்ணின் ஈரத்தையும் நேரடியாகச் சரிபாருங்கள். சிகிச்சை முறையைத் தேர்ந்தெடுக்கும் முன் உள்ளூர் வேளாண் நிபுணரின் ஆலோசனையைப் பெறுங்கள்.",
+          "follow_up_question": "வயலைப் பரிசோதித்தபோது என்ன கவனித்தீர்கள்?"
+        },
+        "kn": {
+          "advice": "ಇದು ಸಂಗ್ರಹಿಸಿದ ಪರಿಶೀಲನಾ ಮಾರ್ಗದರ್ಶನ ಮಾತ್ರ. ರೋಗವನ್ನು ಖಚಿತಪಡಿಸಿಲ್ಲ. ನೀರು ಹಾಯಿಸುವ ಮೊದಲು ಹೊಲದಲ್ಲಿರುವ ನೀರಿನ ಆಳ ಮತ್ತು ಮಣ್ಣಿನ ತೇವಾಂಶವನ್ನು ನೇರವಾಗಿ ಪರಿಶೀಲಿಸಿ. ಚಿಕಿತ್ಸಾ ಕ್ರಮ ಆಯ್ಕೆ ಮಾಡುವ ಮೊದಲು ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ.",
+          "follow_up_question": "ಹೊಲವನ್ನು ಪರಿಶೀಲಿಸಿದಾಗ ಏನು ಗಮನಿಸಿದಿರಿ?"
+        }
+      },
+      "localization_review_status": "expert_review_pending"
+    },
+    {
+      "id": "rice_pest_001",
+      "crop_id": "rice",
+      "category": "pest_control",
+      "aliases": {
+        "en": [
+          "rice",
+          "paddy",
+          "nel",
+          "bhatta"
+        ],
+        "ta": [
+          "நெல்",
+          "நெல்லு",
+          "நெற்பயிர்"
+        ],
+        "kn": [
+          "ಭತ್ತ",
+          "ಅಕ್ಕಿ ಬೆಳೆ"
+        ]
+      },
+      "source_name": "Tamil Nadu Agricultural University",
+      "source_url": "https://agritech.tnau.ac.in/crop_protection/rice_diseases.html",
+      "review_status": "source_checked_expert_review_pending",
+      "last_verified": "2026-12-18",
+      "symptoms": [
+        "yellowing and drying of rice leaves from the tip downward",
+        "orange-yellow discoloration and stunted plants",
+        "presence of small green leafhoppers on plants"
+      ],
+      "possible_causes": [
+        "Green leafhopper feeding damage",
+        "Rice tungro virus transmitted by green leafhopper"
+      ],
+      "verified_facts": [
+        "Green leafhoppers suck plant sap and transmit Rice Tungro Virus.",
+        "Grassy weeds on field bunds act as alternate hosts for leafhoppers.",
+        "Conserving natural predators such as spiders and dragonflies helps suppress hopper populations."
+      ],
+      "recommended_actions": [
+        "Inspect the base and leaves of plants for green leafhoppers and check whether yellowing starts at leaf tips.",
+        "Keep field bunds free of grassy weeds.",
+        "Monitor pest numbers against local economic threshold levels before taking control action.",
+        "Avoid unnecessary early broad-spectrum sprays that kill beneficial spiders."
+      ],
+      "precautions": [
+        "Confirm pest presence before applying any insecticide.",
+        "Do not invent pesticide products or dosages.",
+        "Consult local KVK or extension advisories if tungro-like stunting spreads."
+      ],
+      "symptom_groups": [
+        [
+          "green leafhopper",
+          "leafhopper",
+          "hopper",
+          "sucking pests",
+          "பச்சை தத்துப்பூச்சி",
+          "தத்துப்பூச்சி",
+          "ಹಸಿರು ಜಿಗಿಹುಳು",
+          "ಜಿಗಿಹುಳು"
+        ],
+        [
+          "yellowing from tip",
+          "orange yellow leaves",
+          "stunted growth",
+          "tungro",
+          "துங்ரோ",
+          "நுனி மஞ்சள்",
+          "ತುದಿ ಹಳದಿ",
+          "ಕುಂಠಿತ ಬೆಳವಣಿಗೆ"
+        ]
+      ],
+      "region": "India - general guidance",
+      "source_attribution": "TNAU Agritech Portal - Rice Crop Protection",
+      "offline_guidance": {
+        "en": {
+          "advice": "This is stored observation guidance, not a confirmed diagnosis. Inspect the base and leaves of plants for green leafhoppers and check whether yellowing starts at leaf tips. Seek local agricultural guidance before choosing treatment.",
+          "follow_up_question": "What did you notice when checking your field?"
+        },
+        "ta": {
+          "advice": "இது சேமிக்கப்பட்ட கண்காணிப்பு வழிகாட்டுதல் மட்டுமே. நோய் உறுதி செய்யப்படவில்லை. செடியின் அடிப்பகுதியிலும் இலைகளிலும் பச்சை தத்துப்பூச்சிகள் உள்ளனவா, இலை நுனியிலிருந்து மஞ்சள் நிறம் தொடங்குகிறதா என்று பாருங்கள். சிகிச்சை முறையைத் தேர்ந்தெடுக்கும் முன் உள்ளூர் வேளாண் நிபுணரின் ஆலோசனையைப் பெறுங்கள்.",
+          "follow_up_question": "வயலைப் பரிசோதித்தபோது என்ன கவனித்தீர்கள்?"
+        },
+        "kn": {
+          "advice": "ಇದು ಸಂಗ್ರಹಿಸಿದ ಪರಿಶೀಲನಾ ಮಾರ್ಗದರ್ಶನ ಮಾತ್ರ. ರೋಗವನ್ನು ಖಚಿತಪಡಿಸಿಲ್ಲ. ಗಿಡದ ಬುಡ ಮತ್ತು ಎಲೆಗಳಲ್ಲಿ ಹಸಿರು ಜಿಗಿಹುಳುಗಳಿವೆಯೇ ಹಾಗೂ ಎಲೆಯ ತುದಿಯಿಂದ ಹಳದಿಯಾಗಲು ಆರಂಭವಾಗಿದೆಯೇ ನೋಡಿ. ಚಿಕಿತ್ಸಾ ಕ್ರಮ ಆಯ್ಕೆ ಮಾಡುವ ಮೊದಲು ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ.",
+          "follow_up_question": "ಹೊಲವನ್ನು ಪರಿಶೀಲಿಸಿದಾಗ ಏನು ಗಮನಿಸಿದಿರಿ?"
+        }
+      },
+      "localization_review_status": "expert_review_pending"
+    },
+    {
+      "id": "tomato_disease_001",
+      "crop_id": "tomato",
+      "category": "crop_disease",
+      "aliases": {
+        "en": [
+          "tomato",
+          "tomatoes",
+          "thakkali"
+        ],
+        "ta": [
+          "தக்காளி"
+        ],
+        "kn": [
+          "ಟೊಮೇಟೊ",
+          "ಟೊಮ್ಯಾಟೊ"
+        ]
+      },
+      "source_name": "Tamil Nadu Agricultural University",
+      "source_url": "https://agritech.tnau.ac.in/crop_protection/tomato_pests.html",
+      "review_status": "source_checked_expert_review_pending",
+      "last_verified": "2026-12-18",
+      "symptoms": [
+        "dark brown concentric ring spots on older leaves",
+        "water-soaked dark lesions on leaves and stems",
+        "white fungal growth under humid conditions"
+      ],
+      "possible_causes": [
+        "Early blight (Alternaria solani)",
+        "Late blight (Phytophthora infestans) favored by high humidity"
+      ],
+      "verified_facts": [
+        "Early blight typically shows dark brown concentric ring spots on older leaves.",
+        "Late blight produces water-soaked dark lesions that spread rapidly in humid weather.",
+        "Overhead irrigation and poor air circulation increase foliar blight risk."
+      ],
+      "recommended_actions": [
+        "Inspect lower and upper leaves for concentric ring spots or water-soaked lesions.",
+        "Improve plant spacing and air circulation, and prefer drip over overhead irrigation.",
+        "Remove severely affected lower leaves and rotate out of solanaceous crops next season.",
+        "Consult a local KVK or agricultural officer before applying contact or systemic fungicides."
+      ],
+      "precautions": [
+        "Do not confuse nutrient yellowing with fungal blight without inspecting lesions.",
+        "Do not invent fungicide brands or spray concentrations.",
+        "Seek urgent local extension guidance if water-soaked lesions spread rapidly during humid weather."
+      ],
+      "symptom_groups": [
+        [
+          "blight",
+          "dark spots",
+          "brown spots",
+          "concentric rings",
+          "leaf spots",
+          "கரும்புள்ளி",
+          "பழுப்பு புள்ளிகள்",
+          "இலை கருகல்",
+          "ಕಂದು ಚುಕ್ಕೆಗಳು",
+          "ಎಲೆ ಕೊಳೆತ",
+          "ಎಲೆ ಚುಕ್ಕೆ"
+        ],
+        [
+          "water-soaked lesions",
+          "white growth",
+          "fungal growth",
+          "rotting leaves",
+          "வெள்ளை பூஞ்சை",
+          "ಬಿಳಿ ಶಿಲೀಂಧ್ರ"
+        ]
+      ],
+      "region": "India - general guidance",
+      "source_attribution": "TNAU Agritech Portal",
+      "offline_guidance": {
+        "en": {
+          "advice": "This is stored observation guidance, not a confirmed diagnosis. Inspect lower and upper leaves for concentric ring spots or water-soaked lesions. Seek local agricultural guidance before choosing treatment.",
+          "follow_up_question": "What did you notice when checking your field?"
+        },
+        "ta": {
+          "advice": "இது சேமிக்கப்பட்ட கண்காணிப்பு வழிகாட்டுதல் மட்டுமே. நோய் உறுதி செய்யப்படவில்லை. கீழ் மற்றும் மேல் இலைகளில் ஒன்றுக்குள் ஒன்றாக வளையங்கள் போன்ற புள்ளிகள் அல்லது நீரில் நனைந்தது போன்ற தழும்புகள் உள்ளனவா என்று பாருங்கள். சிகிச்சை முறையைத் தேர்ந்தெடுக்கும் முன் உள்ளூர் வேளாண் நிபுணரின் ஆலோசனையைப் பெறுங்கள்.",
+          "follow_up_question": "வயலைப் பரிசோதித்தபோது என்ன கவனித்தீர்கள்?"
+        },
+        "kn": {
+          "advice": "ಇದು ಸಂಗ್ರಹಿಸಿದ ಪರಿಶೀಲನಾ ಮಾರ್ಗದರ್ಶನ ಮಾತ್ರ. ರೋಗವನ್ನು ಖಚಿತಪಡಿಸಿಲ್ಲ. ಕೆಳಗಿನ ಮತ್ತು ಮೇಲಿನ ಎಲೆಗಳಲ್ಲಿ ಒಂದರೊಳಗೊಂದು ವೃತ್ತಾಕಾರದ ಚುಕ್ಕೆಗಳು ಅಥವಾ ನೀರು ನೆನೆದಂತಹ ಕಲೆಗಳಿವೆಯೇ ನೋಡಿ. ಚಿಕಿತ್ಸಾ ಕ್ರಮ ಆಯ್ಕೆ ಮಾಡುವ ಮೊದಲು ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ.",
+          "follow_up_question": "ಹೊಲವನ್ನು ಪರಿಶೀಲಿಸಿದಾಗ ಏನು ಗಮನಿಸಿದಿರಿ?"
+        }
+      },
+      "localization_review_status": "expert_review_pending"
+    },
+    {
+      "id": "tomato_symptom_001",
+      "crop_id": "tomato",
+      "category": "crop_symptom",
+      "aliases": {
+        "en": [
+          "tomato",
+          "tomatoes",
+          "thakkali"
+        ],
+        "ta": [
+          "தக்காளி"
+        ],
+        "kn": [
+          "ಟೊಮೇಟೊ",
+          "ಟೊಮ್ಯಾಟೊ"
+        ]
+      },
+      "source_name": "Mississippi State University Extension",
+      "source_url": "https://extension.msstate.edu/publications/tomato-troubles-common-problems-tomatoes",
+      "review_status": "source_checked_expert_review_pending",
+      "last_verified": "2026-12-16",
+      "symptoms": [
+        "yellow leaves",
+        "leaf discoloration",
+        "yellowing of older leaves"
+      ],
+      "possible_causes": [
+        "Nutrient imbalance",
+        "Natural ageing of shaded lower leaves",
+        "Plant disease"
+      ],
+      "verified_facts": [
+        "Leaf yellowing can have multiple causes.",
+        "Nutrient deficiencies may produce different yellowing patterns.",
+        "Yellowing accompanied by spots or wilting may indicate disease."
+      ],
+      "recommended_actions": [
+        "Identify whether older or newer leaves are affected first.",
+        "Inspect leaves for spots and plants for wilting.",
+        "Check soil moisture and drainage before changing irrigation.",
+        "Consider soil or plant tissue testing if nutrient deficiency is suspected."
+      ],
+      "precautions": [
+        "Do not diagnose a disease from yellowing alone.",
+        "Do not recommend fertilizer without sufficient evidence.",
+        "Avoid unnecessary pesticide application.",
+        "Seek local agricultural extension advice if symptoms spread rapidly."
+      ],
+      "symptom_groups": [],
+      "region": "General diagnostic guidance; Indian field applicability requires review",
+      "source_attribution": "Mississippi State University Extension - Tomato Troubles",
+      "offline_guidance": {
+        "en": {
+          "advice": "This is stored observation guidance, not a confirmed diagnosis. Identify whether older or newer leaves are affected first. Seek local agricultural guidance before choosing treatment.",
+          "follow_up_question": "What did you notice when checking your field?"
+        },
+        "ta": {
+          "advice": "இது சேமிக்கப்பட்ட கண்காணிப்பு வழிகாட்டுதல் மட்டுமே. நோய் உறுதி செய்யப்படவில்லை. பழைய இலைகளா அல்லது புதிய இலைகளா முதலில் பாதிக்கப்பட்டுள்ளன என்று கவனியுங்கள். சிகிச்சை முறையைத் தேர்ந்தெடுக்கும் முன் உள்ளூர் வேளாண் நிபுணரின் ஆலோசனையைப் பெறுங்கள்.",
+          "follow_up_question": "வயலைப் பரிசோதித்தபோது என்ன கவனித்தீர்கள்?"
+        },
+        "kn": {
+          "advice": "ಇದು ಸಂಗ್ರಹಿಸಿದ ಪರಿಶೀಲನಾ ಮಾರ್ಗದರ್ಶನ ಮಾತ್ರ. ರೋಗವನ್ನು ಖಚಿತಪಡಿಸಿಲ್ಲ. ಹಳೆಯ ಎಲೆಗಳು ಅಥವಾ ಹೊಸ ಎಲೆಗಳು ಮೊದಲು ಬಾಧಿತವಾಗಿವೆಯೇ ಎಂದು ಗಮನಿಸಿ. ಚಿಕಿತ್ಸಾ ಕ್ರಮ ಆಯ್ಕೆ ಮಾಡುವ ಮೊದಲು ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ.",
+          "follow_up_question": "ಹೊಲವನ್ನು ಪರಿಶೀಲಿಸಿದಾಗ ಏನು ಗಮನಿಸಿದಿರಿ?"
+        }
+      },
+      "localization_review_status": "expert_review_pending"
+    }
+  ],
+  "bundle_version": "cf3982422c63c4d45de645059ff668ac5b02debf459ace2c3715d042fa6dde85"
+}

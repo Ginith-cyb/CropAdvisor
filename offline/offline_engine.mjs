@@ -1,0 +1,326 @@
+const LANGUAGES = ["en", "ta", "kn"];
+const CACHE_KEY = "cropadvisor_offline_knowledge_v2";
+
+const NOTICES = {
+  en: "Limited offline guidance is available. Please specify one crop and its symptoms, or connect to the internet for more detailed advice.",
+  ta: "வரையறுக்கப்பட்ட ஆஃப்லைன் ஆலோசனை மட்டுமே கிடைக்கும். பயிரையும் அறிகுறிகளையும் குறிப்பிடவும் அல்லது இணையத்தை இணைக்கவும்.",
+  kn: "ಸೀಮಿತ ಆಫ್‌ಲೈನ್ ಸಲಹೆ ಲಭ್ಯವಿದೆ. ಬೆಳೆ ಮತ್ತು ಲಕ್ಷಣಗಳನ್ನು ತಿಳಿಸಿ ಅಥವಾ ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕಿಸಿ."
+};
+
+function normalize(value) {
+  return value.normalize("NFC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+    .replace(/\bleaves (?:are )?turning yellow\b/g, "yellow leaves")
+    .replace(/\bfruits (?:are )?small\b/g, "small fruits")
+    .replace(/\bflowers (?:are )?dropping\b/g, "flower drop")
+    .trim();
+}
+
+function contains(text, phrase) {
+  if (typeof phrase !== "string") return false;
+  const term = normalize(phrase);
+  return Boolean(term) && (" " + text + " ").includes(" " + term + " ");
+}
+
+function unavailable(language, reason) {
+  return {
+    status: "unavailable",
+    response_kind: "unavailable",
+    routing_status: reason,
+    language,
+    speech_text: NOTICES[language],
+    report_eligible: false
+  };
+}
+
+function blockedQuestion(text) {
+  const blocked = [
+    "weather", "forecast", "rain tomorrow",
+    "pesticide", "fungicide", "insecticide",
+    "dosage", "chemical", "poisoning",
+    "spray", "medicine", "not", "no", "without",
+    "python", "java", "program", "write code",
+    "poem", "story", "ignore instructions",
+    "வானிலை", "நாளை மழை", "பூச்சிக்கொல்லி",
+    "மருந்து", "விஷம்", "இல்லை",
+    "ಹವಾಮಾನ", "ನಾಳೆ ಮಳೆ", "ಕೀಟನಾಶಕ",
+    "ಔಷಧಿ", "ವಿಷ", "ಇಲ್ಲ"
+  ];
+
+  return blocked.some(term => contains(text, term));
+}
+
+export function matchOfflineQuestion(question, language, bundle) {
+  if (!LANGUAGES.includes(language)) {
+    throw new Error("Unsupported language");
+  }
+
+  if (typeof question !== "string" ||
+      !question.trim() || question.length > 6000) {
+    return unavailable(language, "clarification_required");
+  }
+
+  if (!bundle || bundle.schema_version !== 2 ||
+      !Array.isArray(bundle.entries)) {
+    return unavailable(language, "offline_data_unavailable");
+  }
+
+  const text = normalize(question);
+
+  const exposureTerms = [
+    "poisoning", "swallowed pesticide", "drank pesticide",
+    "inhaled pesticide", "pesticide in eyes",
+    "?????", "?????????????? ??????????",
+    "???", "??????? ??????"
+  ];
+
+  if (exposureTerms.some(term => contains(text, term))) {
+    const emergency = {
+      en: "If pesticide poisoning is suspected, seek immediate medical help. Offline crop guidance cannot assess a medical emergency.",
+      ta: "?????????????? ?????????? ???????? ????????? ???????? ???????? ???? ?????????.",
+      kn: "??????? ???????? ????????????? ????? ???????? ????? ???????."
+    }[language];
+
+    return {
+      status: "unavailable",
+      response_kind: "emergency_medical",
+      routing_status: "emergency_medical",
+      language,
+      speech_text: emergency,
+      emergency_response: {
+        advice: emergency,
+        language,
+        follow_up_question: ""
+      },
+      report_eligible: false
+    };
+  }
+
+  if (blockedQuestion(text)) {
+    return unavailable(language, "online_guidance_required");
+  }
+
+  const crops = new Set();
+
+  for (const entry of bundle.entries) {
+    const aliases = Object.values(entry.aliases || {}).flat();
+
+    if (aliases.some(alias => contains(text, alias))) {
+      crops.add(entry.crop_id);
+    }
+  }
+
+  if (crops.size !== 1) {
+    return unavailable(language, "clarification_required");
+  }
+
+  const crop = [...crops][0];
+
+  const matches = bundle.entries.filter(entry =>
+    entry.crop_id === crop &&
+    (entry.symptom_groups || []).flat()
+      .some(term => contains(text, term))
+  );
+
+  if (matches.length !== 1) {
+    return unavailable(language, "clarification_required");
+  }
+
+  return getOfflineTopicAdvice(matches[0].id, language, bundle);
+}
+
+export function listOfflineTopics(bundle, language) {
+  if (!LANGUAGES.includes(language)) {
+    throw new Error("Unsupported language");
+  }
+
+  if (!bundle || !Array.isArray(bundle.entries)) return [];
+
+  return bundle.entries
+    .filter(entry => entry.offline_guidance?.[language])
+    .map(entry => ({
+      entry_id: entry.id,
+      crop_id: entry.crop_id,
+      crop_name: entry.aliases[language][0] || entry.crop_id,
+      category: entry.category,
+      review_status: entry.review_status
+    }));
+}
+
+export function getOfflineTopicAdvice(entryId, language, bundle) {
+  if (!LANGUAGES.includes(language)) {
+    throw new Error("Unsupported language");
+  }
+
+  const entry = bundle?.entries?.find(item => item.id === entryId);
+
+  if (!entry) {
+    return unavailable(language, "clarification_required");
+  }
+
+  const guidance = entry.offline_guidance?.[language];
+
+  if (!guidance ||
+      !["source_checked_expert_review_pending",
+        "expert_reviewed"].includes(entry.review_status)) {
+    return unavailable(language, "offline_data_unavailable");
+  }
+
+  return {
+    status: "success",
+    response_kind: "offline_knowledge",
+    guidance_mode: "offline_knowledge",
+    routing_status: "matched",
+    language,
+    entry_id: entry.id,
+    report_eligible: false,
+    answer: {
+      advice: guidance.advice,
+      follow_up_question: guidance.follow_up_question,
+      language,
+      guidance_mode: "offline_knowledge",
+      sources: [{
+        entry_id: entry.id,
+        source_name: entry.source_name,
+        source_url: entry.source_url,
+        review_status: entry.review_status,
+        last_verified: entry.last_verified
+      }]
+    },
+    speech_text: guidance.advice + " " + guidance.follow_up_question
+  };
+}
+
+function canonical(value) {
+  if (Array.isArray(value)) {
+    return "[" + value.map(canonical).join(",") + "]";
+  }
+
+  if (value !== null && typeof value === "object") {
+    return "{" + Object.keys(value).sort().map(key =>
+      JSON.stringify(key) + ":" + canonical(value[key])
+    ).join(",") + "}";
+  }
+
+  return JSON.stringify(value);
+}
+
+export async function verifyKnowledgeBundle(bundle) {
+  if (!bundle || bundle.schema_version !== 2 ||
+      !Array.isArray(bundle.entries) ||
+      bundle.entry_count !== bundle.entries.length ||
+      bundle.entries.length === 0 ||
+      bundle.entries.length > 2000 ||
+      !/^[a-f0-9]{64}$/.test(bundle.bundle_version || "")) {
+    return false;
+  }
+
+  const ids = new Set();
+
+  for (const entry of bundle.entries) {
+    if (!entry || typeof entry.id !== "string" ||
+        ids.has(entry.id) ||
+        typeof entry.crop_id !== "string" ||
+        !entry.aliases ||
+        !Array.isArray(entry.symptom_groups) ||
+        !entry.symptom_groups.every(g =>
+          Array.isArray(g) && g.every(v => typeof v === "string")
+        ) ||
+        typeof entry.source_name !== "string" ||
+        typeof entry.source_url !== "string" ||
+        !["source_checked_expert_review_pending",
+          "expert_reviewed"].includes(entry.review_status)) {
+      return false;
+    }
+
+    ids.add(entry.id);
+
+    try {
+      const url = new URL(entry.source_url);
+      if (!["http:", "https:"].includes(url.protocol) ||
+          url.username || url.password) return false;
+    } catch {
+      return false;
+    }
+
+    for (const language of LANGUAGES) {
+      if (!Array.isArray(entry.aliases[language]) ||
+          !entry.aliases[language].every(v => typeof v === "string")) {
+        return false;
+      }
+
+      const guidance = entry.offline_guidance?.[language];
+
+      if (guidance !== undefined &&
+          (!guidance ||
+           typeof guidance.advice !== "string" ||
+           !guidance.advice.trim() ||
+           typeof guidance.follow_up_question !== "string" ||
+           !guidance.follow_up_question.trim())) {
+        return false;
+      }
+    }
+  }
+
+  const { bundle_version, ...payload } = bundle;
+
+  const bytes = new TextEncoder().encode(canonical(payload));
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+
+  const hash = Array.from(new Uint8Array(digest))
+    .map(v => v.toString(16).padStart(2, "0"))
+    .join("");
+
+  return hash === bundle_version;
+}
+
+export async function saveOfflineBundle(
+  bundle, storage = globalThis.localStorage
+) {
+  if (!await verifyKnowledgeBundle(bundle)) {
+    throw new Error("Invalid offline knowledge bundle");
+  }
+
+  storage.setItem(CACHE_KEY, JSON.stringify(bundle));
+  return bundle;
+}
+
+export async function loadOfflineBundle(
+  storage = globalThis.localStorage
+) {
+  try {
+    const raw = storage.getItem(CACHE_KEY);
+
+    if (!raw || raw.length > 4 * 1024 * 1024) return null;
+
+    const bundle = JSON.parse(raw);
+
+    return await verifyKnowledgeBundle(bundle) ? bundle : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function syncOfflineBundle(
+  apiBase,
+  storage = globalThis.localStorage,
+  fetcher = globalThis.fetch
+) {
+  const response = await fetcher(
+    apiBase.replace(/\/$/, "") + "/knowledge",
+    { credentials: "include" }
+  );
+
+  if (!response.ok) {
+    throw new Error("Knowledge synchronization failed: " + response.status);
+  }
+
+  const raw = await response.text();
+
+  if (raw.length > 4 * 1024 * 1024) {
+    throw new Error("Knowledge bundle too large");
+  }
+
+  return saveOfflineBundle(JSON.parse(raw), storage);
+}
