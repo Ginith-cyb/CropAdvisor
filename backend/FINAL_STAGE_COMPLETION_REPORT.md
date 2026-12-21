@@ -1,4 +1,4 @@
-﻿# CropAdvisor — Final Backend Completion Report
+# CropAdvisor — Final Backend Completion Report
 
 Date: 2026-12-21
 Branch: ai-backend
@@ -61,13 +61,13 @@ This report supplements FINAL_BACKEND_AUDIT.md rather than replacing its origina
 | AUD-009 | Multilingual safety validator gaps | Addressed for tested patterns; agricultural safety review remains necessary |
 | AUD-010 | Database initialization and lock handling | Improved: unified initialization, transaction/error handling and concurrent-write tests. DELETE journal mode intentionally retained; production load validation remains |
 | AUD-011 | Missing replay response metadata | Addressed: idempotent replay and duplicate prevention tests |
-| AUD-012 | Gemini retry reliability | Improved: bounded retries and language recovery; 429 intentionally not repeatedly retried. Connection reuse remains a potential optimization |
+| AUD-012 | Gemini retry reliability | Improved: bounded retries and language recovery; 429 intentionally not repeatedly retried. Shared HTTP client connection reuse is implemented |
 | AUD-013 | Report generation edge cases | Improved: report validation, language recovery, weather certainty, PDF tests and live report verification. Arbitrary numeric and linguistic edge cases are not exhaustively verified |
 | AUD-014 | Regression runner false passes | Addressed: consolidated runner and 62 passing test files |
 | AUD-015 | Weather cache and fallback | Addressed: fresh-cache reuse and stale-data restrictions |
 | AUD-016 | Language selection and contextual classifier reliability | Improved and tested: multilingual recovery, language and contextual routing safeguards |
 | AUD-017 | PDF timestamp instability | Addressed: persisted report creation timestamp |
-| AUD-018 | Authentication lifecycle and multiple tabs | Correctness improvements implemented and tested, including real Google login/logout; provider transport reuse remains a possible optimization |
+| AUD-018 | Authentication lifecycle and multiple tabs | Correctness improvements implemented and tested, including real Google login/logout; per-thread Google verification transport reuse is implemented |
 | AUD-019 | Conversation context truncation | Improved and covered by context/history regression tests |
 | AUD-020 | Weather speech formatting | Addressed for tested English, Tamil and Kannada formatting cases |
 | AUD-021 | Duplication and dependency warnings | Improved: shared title helper and compatibility cleanup. Starlette/httpx test deprecation warning remains non-blocking |
@@ -105,9 +105,26 @@ This report supplements FINAL_BACKEND_AUDIT.md rather than replacing its origina
 - [x] Live weather and report verification.
 - [x] Real Google login and logout verification.
 - [x] Frontend integration documentation prepared.
-- [ ] Targeted final code review.
+- [x] Targeted final code review: no critical blockers identified.
 - [ ] Final Git commit and remote branch verification.
 - [ ] Frontend, voice and offline component integration.
 - [ ] Production deployment verification.
 
 Conclusion: backend development has reached the handoff stage. Remaining limitations and integration requirements are explicitly documented. Do not describe this as an unconditional production certification.
+
+## Final targeted review
+
+Verdict: READY FOR FRONTEND HANDOVER.
+
+No critical blockers identified in the reviewed authentication,
+conversation isolation, advisory API contracts or report interfaces.
+
+Minor login challenge accumulation is bounded by the existing
+pending-challenge limit and automatic expiration.
+
+The frontend integration guide has been updated with emergency and
+safety response handling, replay speech suppression, strict JSON
+validation, location search scope and token expiration.
+
+Production deployment and integrated frontend, voice and offline
+client acceptance testing remain necessary.

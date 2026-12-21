@@ -1,4 +1,4 @@
-﻿# CropAdvisor — Frontend Integration Guide
+# CropAdvisor — Frontend Integration Guide
 
 ## 1. Project architecture
 
@@ -135,6 +135,8 @@ The backend manages session cookies. Do not store Google ID tokens or session to
 
 Obtain a fresh challenge after expiration or a consumed challenge. Challenges expire after five minutes.
 
+A browser may hold up to eight pending login challenges. Repeated failed attempts can temporarily return HTTP 429. Respect any retry guidance and allow the pending challenges to expire before requesting more.
+
 Login challenges are isolated by nonce, supporting multiple login tabs. Browser session state is shared between tabs.
 
 Use the official Google sign-in interface. CropAdvisor must never collect the user's Google password.
@@ -196,6 +198,8 @@ Question length: 1 to 6000 characters.
 Request ID: 1 to 128 permitted characters (letters, digits, underscores and hyphens).
 Language: en, ta or kn.
 
+Request bodies use strict JSON validation and reject unknown fields. Send numeric coordinates as numbers and confirmed as a boolean, not as quoted strings.
+
 An optional confirmed location may be supplied:
 
     {
@@ -226,6 +230,8 @@ Fields can vary by response type:
 - language
 - request_id
 - answer
+- emergency_response
+- safe_response
 - speech_text
 - weather_status
 - weather
@@ -267,7 +273,14 @@ For temporary failure, offer a controlled retry.
 
 HTTP 200 alone does not mean that AI generation succeeded.
 
-Use speech_text for voice playback when available. Otherwise use validated advice and follow_up_question.
+Use speech_text for voice playback when available. Otherwise use validated advice and follow_up_question from the appropriate response object.
+
+Emergency responses use emergency_response.
+Safety fallbacks use safe_response.
+Both contain advice, follow_up_question and language.
+Do not assume these response kinds contain an answer object.
+
+Never automatically play speech again when replayed is true or status is already_completed, even if advice and follow_up_question are present.
 
 Do not speak an English report instead of the selected-language advisory response.
 
@@ -335,6 +348,10 @@ Save selected coordinates with:
 For a search candidate, include its returned selection_token to preserve the validated location label. Do not fabricate a selection token. If it expires, perform the search again.
 
 Saved locations are scoped to the conversation.
+
+Location search returns populated places in India. Valid manually confirmed global coordinates are accepted by the location and weather endpoints.
+
+Location selection tokens expire after ten minutes. Request a fresh search result if the token expires.
 
 The /weather endpoint accepts latitude, longitude and confirmed.
 
