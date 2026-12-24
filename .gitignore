@@ -1,0 +1,42 @@
+# Python virtual environments
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# API keys and secrets
+.env
+.env.*
+!.env.example
+
+# Node.js
+node_modules/
+
+# Build files
+dist/
+build/
+
+# AI models
+*.pt
+*.pth
+*.onnx
+*.safetensors
+
+# Temporary files
+*.log
+*.tmp
+
+# System files
+.DS_Store
+Thumbs.db
+
+.venv-indic/
+
+# Voice test files
+/voice/*.m4a
+/voice/*.wav
+/voice/indic_kannada.txt
+/voice/indic_tamil.txt
+/voice/kannada_transcript.txt
