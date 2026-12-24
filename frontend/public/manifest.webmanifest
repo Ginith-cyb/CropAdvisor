@@ -1,0 +1,16 @@
+{
+  "name": "CropAdvisor",
+  "short_name": "CropAdvisor",
+  "description": "Multilingual voice-first agricultural advisory assistant",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f3ea",
+  "theme_color": "#2d5a27",
+  "icons": [
+    {
+      "src": "/crop-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
