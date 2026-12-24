@@ -1,4 +1,15 @@
 import { VOICE_BASE } from "../config.js";
+import { resolveTtsChunkConfig, splitTextForTts } from "./ttsChunker.js";
+
+export { splitTextForTts };
+
+export function getTtsChunkConfig() {
+  const env = typeof import.meta !== "undefined" && import.meta.env ? import.meta.env : {};
+  return resolveTtsChunkConfig({
+    firstChunkMaxChars: env.VITE_TTS_FIRST_CHUNK_MAX_CHARS,
+    maxChars: env.VITE_TTS_CHUNK_MAX_CHARS
+  });
+}
 
 export async function checkVoiceHealth() {
   try {
@@ -58,7 +69,12 @@ export async function transcribeAudio(audioBlob, confirmedLanguage = null) {
   return response.json();
 }
 
-export async function synthesizeSpeech(text, language, mode = "auto") {
+export async function synthesizeSpeech(
+  text,
+  language,
+  mode = "auto",
+  { signal } = {}
+) {
   const trimmed = (text || "").trim();
   if (!trimmed) {
     throw new Error("No speech text available.");
@@ -69,21 +85,29 @@ export async function synthesizeSpeech(text, language, mode = "auto") {
     response = await fetch(`${VOICE_BASE}/synthesize`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal,
       body: JSON.stringify({
-        text: trimmed.slice(0, 1000),
+        text: trimmed,
         language,
         mode
       })
     });
-  } catch {
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      throw err;
+    }
     throw new Error(`Cannot reach Voice AI service at ${VOICE_BASE}.`);
   }
 
   if (!response.ok) {
-    const err = await response.json().catch(() => ({}));
-    throw new Error(
-      err.detail || `Voice synthesis failed (HTTP ${response.status})`
+    const errPayload = await response.json().catch(() => ({}));
+    const error = new Error(
+      errPayload.detail || `Voice synthesis failed (HTTP ${response.status})`
     );
+    error.status = response.status;
+    error.reason = errPayload.reason || null;
+    error.errorCode = errPayload.error_code || null;
+    throw error;
   }
 
   const blob = await response.blob();

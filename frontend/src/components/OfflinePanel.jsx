@@ -12,6 +12,7 @@ export default function OfflinePanel({
   language,
   onLanguageChange,
   speakingId,
+  ttsStatus,
   onPlaySpeech,
   onStopSpeech,
   onVoiceStateChange
@@ -36,6 +37,7 @@ export default function OfflinePanel({
 
   const handleOfflineQuestion = async (question, lang = language) => {
     if (!bundle) return;
+    if (onStopSpeech) onStopSpeech();
     const userItem = {
       entry_id: `offline-u-${Date.now()}`,
       role: "user",
@@ -52,6 +54,7 @@ export default function OfflinePanel({
 
   const handleSelectTopic = (topic) => {
     if (!bundle) return;
+    if (onStopSpeech) onStopSpeech();
     const result = getOfflineTopicAdvice(topic.entry_id, language, bundle);
     setHistory((prev) => [
       ...prev,
@@ -89,6 +92,7 @@ export default function OfflinePanel({
                   key={item.entry_id}
                   item={item}
                   speakingId={speakingId}
+                  ttsStatus={ttsStatus}
                   onPlaySpeech={onPlaySpeech}
                   onStopSpeech={onStopSpeech}
                   onAskFollowUp={(q) => handleOfflineQuestion(q, language)}

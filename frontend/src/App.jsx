@@ -18,7 +18,12 @@ import {
   initOfflineKnowledge,
   syncOnlineKnowledge
 } from "./services/offline.js";
-import { checkVoiceHealth, synthesizeSpeech } from "./services/voice.js";
+import { createTtsPlaybackController } from "./services/ttsPlayer.js";
+import {
+  checkVoiceHealth,
+  getTtsChunkConfig,
+  synthesizeSpeech
+} from "./services/voice.js";
 import { CloudSunIcon, MapPinIcon, MenuIcon, SproutIcon } from "./components/Icons.jsx";
 import LocationWeatherModal from "./components/LocationWeatherModal.jsx";
 import LoginScreen from "./components/LoginScreen.jsx";
@@ -45,6 +50,32 @@ const SAMPLE_QUESTIONS = {
   ]
 };
 
+const LANGUAGE_STORAGE_KEY = "cropadvisor_language";
+const SUPPORTED_LANGUAGE_CODES = new Set(SUPPORTED_LANGUAGES.map((l) => l.code));
+
+function getInitialLanguage() {
+  try {
+    const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    if (saved && SUPPORTED_LANGUAGE_CODES.has(saved)) {
+      return saved;
+    }
+  } catch {
+    // Ignore storage access errors (e.g., disabled or restricted storage).
+  }
+  return "en";
+}
+
+const INITIAL_TTS_STATUS = {
+  state: "idle", // idle | generating | speaking | stopping | completed | error
+  entryId: null,
+  engine: null,
+  fallbackUsed: false,
+  fallbackReason: null,
+  chunkIndex: 0,
+  totalChunks: 0,
+  error: null
+};
+
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
   const [isOnline, setIsOnline] = useState(() =>
@@ -53,7 +84,16 @@ export default function App() {
   const [authChecking, setAuthChecking] = useState(true);
   const [user, setUser] = useState(null);
   const [appMode, setAppMode] = useState("online"); // online | offline
-  const [language, setLanguage] = useState("en");
+  const [language, setLanguage] = useState(getInitialLanguage);
+  const handleLanguageChange = useCallback((nextLang) => {
+    if (!SUPPORTED_LANGUAGE_CODES.has(nextLang)) return;
+    setLanguage(nextLang);
+    try {
+      window.localStorage.setItem(LANGUAGE_STORAGE_KEY, nextLang);
+    } catch {
+      // Ignore storage access errors.
+    }
+  }, []);
   const [autoDetectVoice, setAutoDetectVoice] = useState(true);
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -66,9 +106,9 @@ export default function App() {
   const [draftText, setDraftText] = useState("");
   const [sending, setSending] = useState(false);
   const [errorBanner, setErrorBanner] = useState("");
-  const [voiceState, setVoiceState] = useState("idle"); // idle | listening | processing | speaking
+  const [micState, setMicState] = useState("idle"); // idle | listening | processing
   const [voiceHealthy, setVoiceHealthy] = useState(null);
-  const [speakingId, setSpeakingId] = useState(null);
+  const [ttsStatus, setTtsStatus] = useState(INITIAL_TTS_STATUS);
   const [ttsBadge, setTtsBadge] = useState("");
 
   const [offlineBundle, setOfflineBundle] = useState(null);
@@ -77,9 +117,13 @@ export default function App() {
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [reportMessageId, setReportMessageId] = useState(null);
 
-  const audioRef = useRef(null);
-  const audioUrlRef = useRef(null);
+  const ttsControllerRef = useRef(null);
+  const activeChatIdRef = useRef(activeChatId);
   const chatEndRef = useRef(null);
+
+  useEffect(() => {
+    activeChatIdRef.current = activeChatId;
+  }, [activeChatId]);
 
   // Track browser online/offline status
   useEffect(() => {
@@ -103,9 +147,31 @@ export default function App() {
       .catch(() => setOfflineBundle(null));
   }, []);
 
-  // Check voice service health non-blockingly
+  // Check voice service health non-blockingly (re-check briefly if warming up)
   useEffect(() => {
-    checkVoiceHealth().then((res) => setVoiceHealthy(res.ok));
+    let active = true;
+    let retryTimer = null;
+    let attempts = 0;
+
+    async function probeHealth() {
+      const res = await checkVoiceHealth();
+      if (!active) return;
+      const isWarming = res.data?.status === "warming_up";
+      const ttsCapable = Boolean(
+        res.ok || res.data?.tts?.ready || res.data?.tts?.offline?.capable
+      );
+      setVoiceHealthy(ttsCapable);
+      if (isWarming && !res.ok && attempts < 6) {
+        attempts += 1;
+        retryTimer = setTimeout(probeHealth, 10000);
+      }
+    }
+
+    probeHealth();
+    return () => {
+      active = false;
+      if (retryTimer) clearTimeout(retryTimer);
+    };
   }, []);
 
   // Restore session on load
@@ -176,21 +242,24 @@ export default function App() {
     if (!conversationId) {
       setMessages([]);
       setChatLocation(null);
-      return;
+      return [];
     }
     try {
       const [hist, loc] = await Promise.all([
         getChatHistory(conversationId, null, 50),
         getChatLocation(conversationId).catch(() => ({ location: null }))
       ]);
-      setMessages(hist.entries || []);
+      const entries = hist.entries || [];
+      setMessages(entries);
       setChatLocation(loc.location || null);
+      return entries;
     } catch (err) {
       if (err.status === 401) {
         setUser(null);
       } else {
         setErrorBanner(formatApiErrorMessage(err));
       }
+      return [];
     }
   }, []);
 
@@ -204,48 +273,60 @@ export default function App() {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  if (!ttsControllerRef.current) {
+    ttsControllerRef.current = createTtsPlaybackController({
+      synthesize: synthesizeSpeech,
+      chunkConfig: getTtsChunkConfig(),
+      onStateChange: (nextStatus) => {
+        setTtsStatus(nextStatus);
+        if (nextStatus.engine) {
+          setTtsBadge(
+            nextStatus.fallbackUsed
+              ? `Voice: ${nextStatus.engine} (offline fallback)`
+              : `Voice: ${nextStatus.engine}`
+          );
+        } else if (nextStatus.state === "idle") {
+          setTtsBadge("");
+        }
+        if (nextStatus.state === "error" && nextStatus.error) {
+          setErrorBanner(nextStatus.error);
+        }
+      }
+    });
+  }
+
   const stopSpeech = useCallback(() => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current = null;
-    }
-    if (audioUrlRef.current) {
-      URL.revokeObjectURL(audioUrlRef.current);
-      audioUrlRef.current = null;
-    }
-    setSpeakingId(null);
-    setVoiceState((prev) => (prev === "speaking" ? "idle" : prev));
+    ttsControllerRef.current?.stop();
   }, []);
 
-  const playSpeech = useCallback(
-    async (entryId, text, lang) => {
-      stopSpeech();
-      setSpeakingId(entryId);
-      setVoiceState("speaking");
-      setTtsBadge("");
-      try {
-        const res = await synthesizeSpeech(text, lang, "auto");
-        const url = URL.createObjectURL(res.blob);
-        audioUrlRef.current = url;
-        const audio = new Audio(url);
-        audioRef.current = audio;
-        setTtsBadge(
-          res.fallbackUsed
-            ? `Voice: ${res.engine} (offline fallback)`
-            : `Voice: ${res.engine}`
-        );
-        audio.addEventListener("ended", stopSpeech, { once: true });
-        audio.addEventListener("error", stopSpeech, { once: true });
-        await audio.play();
-      } catch (err) {
+  const playSpeech = useCallback((entryId, text, lang) => {
+    setErrorBanner("");
+    return ttsControllerRef.current?.play(entryId, text, lang);
+  }, []);
+
+  const handleMicStateChange = useCallback(
+    (nextMicState) => {
+      if (nextMicState === "listening") {
         stopSpeech();
-        setErrorBanner(err.message || "Unable to play voice output.");
       }
+      setMicState(nextMicState);
     },
     [stopSpeech]
   );
 
+  // Stop playback and abort in-flight synthesis when switching chats, modes, or unmounting
+  useEffect(() => {
+    stopSpeech();
+  }, [activeChatId, appMode, stopSpeech]);
+
+  useEffect(() => {
+    return () => {
+      ttsControllerRef.current?.stop({ silent: true });
+    };
+  }, []);
+
   const handleNewChat = async () => {
+    stopSpeech();
     setErrorBanner("");
     try {
       const created = await createChat();
@@ -295,16 +376,17 @@ export default function App() {
     existingPayload = null
   ) => {
     if (sending) return;
+    stopSpeech();
     setErrorBanner("");
     setSending(true);
-    setVoiceState("processing");
+    setMicState("processing");
 
     let targetChatId = activeChatId;
     if (!targetChatId) {
       targetChatId = await handleNewChat();
       if (!targetChatId) {
         setSending(false);
-        setVoiceState("idle");
+        setMicState("idle");
         return;
       }
     }
@@ -346,7 +428,7 @@ export default function App() {
         Boolean(res.replayed) || res.status === "already_completed";
 
       // Refresh history to reconcile server-assigned message_id, automatic title, etc.
-      await loadConversation(targetChatId);
+      const loadedEntries = await loadConversation(targetChatId);
       await loadChats(null);
 
       // If response isn't in history yet or has immediate transient fields, ensure it's visible
@@ -362,8 +444,31 @@ export default function App() {
       }
 
       // Never replay speech automatically if replayed or already_completed
-      if (!isReplayed && res.speech_text && voiceHealthy) {
-        playSpeech(`resp-${requestId}`, res.speech_text, res.language || lang);
+      if (
+        !isReplayed &&
+        res.speech_text &&
+        activeChatIdRef.current === targetChatId
+      ) {
+        let canSpeak = voiceHealthy === true;
+        if (!canSpeak) {
+          const health = await checkVoiceHealth();
+          canSpeak = Boolean(
+            health.ok ||
+              health.data?.status === "warming_up" ||
+              health.data?.tts?.ready ||
+              health.data?.tts?.offline?.capable
+          );
+          setVoiceHealthy(canSpeak);
+        }
+        if (canSpeak && activeChatIdRef.current === targetChatId) {
+          const matchedEntry = res.message_id
+            ? loadedEntries.find((e) => e.message_id === res.message_id)
+            : null;
+          const autoEntryId =
+            matchedEntry?.entry_id ||
+            (res.message_id ? `message:${res.message_id}` : `resp-${requestId}`);
+          playSpeech(autoEntryId, res.speech_text, res.language || lang);
+        }
       }
     } catch (err) {
       if (err.status === 401) {
@@ -389,7 +494,7 @@ export default function App() {
       }
     } finally {
       setSending(false);
-      setVoiceState((prev) => (prev === "speaking" ? "speaking" : "idle"));
+      setMicState((prev) => (prev === "listening" ? "listening" : "idle"));
     }
   };
 
@@ -497,11 +602,21 @@ export default function App() {
               {isOnline ? "● Online" : "● Offline"}
             </span>
 
-            {voiceState !== "idle" && (
-              <span className={`state-pill ${voiceState}`}>
-                {voiceState === "listening" && "● Listening"}
-                {voiceState === "processing" && "● Processing"}
-                {voiceState === "speaking" && "● Speaking"}
+            {(micState !== "idle" || sending) && (
+              <span className={`state-pill ${micState === "listening" ? "listening" : "processing"}`}>
+                {micState === "listening" ? "● Listening" : "● Processing"}
+              </span>
+            )}
+
+            {ttsStatus.state !== "idle" && (
+              <span className={`state-pill ${ttsStatus.state}`}>
+                {ttsStatus.state === "generating" &&
+                  `● Generating audio${ttsStatus.totalChunks > 1 ? ` (${ttsStatus.chunkIndex + 1}/${ttsStatus.totalChunks})` : ""}`}
+                {ttsStatus.state === "speaking" &&
+                  `● Speaking${ttsStatus.totalChunks > 1 ? ` (${ttsStatus.chunkIndex + 1}/${ttsStatus.totalChunks})` : ""}`}
+                {ttsStatus.state === "stopping" && "● Stopping"}
+                {ttsStatus.state === "completed" && "● Completed"}
+                {ttsStatus.state === "error" && "● Audio error"}
               </span>
             )}
 
@@ -536,7 +651,7 @@ export default function App() {
                   key={l.code}
                   type="button"
                   className={language === l.code ? "active" : ""}
-                  onClick={() => setLanguage(l.code)}
+                  onClick={() => handleLanguageChange(l.code)}
                 >
                   {l.native}
                 </button>
@@ -569,11 +684,12 @@ export default function App() {
           <OfflinePanel
             bundle={offlineBundle}
             language={language}
-            onLanguageChange={setLanguage}
-            speakingId={speakingId}
+            onLanguageChange={handleLanguageChange}
+            speakingId={ttsStatus.entryId}
+            ttsStatus={ttsStatus}
             onPlaySpeech={playSpeech}
             onStopSpeech={stopSpeech}
-            onVoiceStateChange={setVoiceState}
+            onVoiceStateChange={handleMicStateChange}
           />
         ) : (
           <>
@@ -607,7 +723,8 @@ export default function App() {
                   <MessageCard
                     key={item.entry_id}
                     item={item}
-                    speakingId={speakingId}
+                    speakingId={ttsStatus.entryId}
+                    ttsStatus={ttsStatus}
                     onPlaySpeech={playSpeech}
                     onStopSpeech={stopSpeech}
                     onAskFollowUp={(q) => submitQuestion(q, language)}
@@ -630,11 +747,11 @@ export default function App() {
               language={language}
               autoDetectVoice={autoDetectVoice}
               onToggleAutoDetect={setAutoDetectVoice}
-              onLanguageConfirmed={setLanguage}
+              onLanguageConfirmed={handleLanguageChange}
               onSubmitQuestion={submitQuestion}
               disabled={!isOnline}
               isBusy={sending}
-              onVoiceStateChange={setVoiceState}
+              onVoiceStateChange={handleMicStateChange}
               draftText={draftText}
               onDraftTextChange={setDraftText}
             />

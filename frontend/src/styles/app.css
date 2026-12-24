@@ -568,6 +568,27 @@ button:disabled {
   color: #2d5a27;
   border-color: #a9d1a0;
 }
+.state-pill.generating {
+  background: #e8eef7;
+  color: #1a4971;
+  border-color: #bdd2ea;
+  animation: pulseBadge 1.3s infinite;
+}
+.state-pill.stopping {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border-color: #edd097;
+}
+.state-pill.completed {
+  background: #e7f4e4;
+  color: #1b5e20;
+  border-color: #b7dfb9;
+}
+.state-pill.error {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  border-color: #f2c2be;
+}
 
 @keyframes pulseBadge {
   0%,

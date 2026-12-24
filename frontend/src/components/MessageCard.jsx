@@ -42,6 +42,7 @@ function WeatherSnapshotCard({ weather }) {
 export default function MessageCard({
   item,
   speakingId,
+  ttsStatus,
   onPlaySpeech,
   onStopSpeech,
   onAskFollowUp,
@@ -98,7 +99,22 @@ export default function MessageCard({
     item.language ||
     "en";
 
-  const isThisSpeaking = speakingId === item.entry_id;
+  const isThisTtsEntry = ttsStatus
+    ? ttsStatus.entryId === item.entry_id
+    : speakingId === item.entry_id;
+  const thisTtsState = isThisTtsEntry ? ttsStatus?.state || "speaking" : "idle";
+  const isThisTtsActive =
+    thisTtsState === "generating" ||
+    thisTtsState === "speaking" ||
+    thisTtsState === "stopping";
+  const voiceButtonLabel =
+    thisTtsState === "generating"
+      ? "Stop (Generating...)"
+      : thisTtsState === "stopping"
+        ? "Stopping..."
+        : thisTtsState === "speaking"
+          ? "Stop Voice"
+          : "Play Voice";
   const needsLocation =
     item.routing_status === "missing_location" ||
     item.routing_status === "location_required";
@@ -215,14 +231,15 @@ export default function MessageCard({
             <button
               type="button"
               className="btn-secondary btn-sm"
+              disabled={thisTtsState === "stopping"}
               onClick={() =>
-                isThisSpeaking
+                isThisTtsActive
                   ? onStopSpeech()
                   : onPlaySpeech(item.entry_id, speechText, speechLang)
               }
             >
               <VolumeIcon size={16} />
-              {isThisSpeaking ? "Stop Voice" : "Play Voice"}
+              {voiceButtonLabel}
             </button>
           )}
 

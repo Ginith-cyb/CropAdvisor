@@ -132,10 +132,17 @@ def find_espeak_ng() -> Optional[Path]:
     return None
 
 
+_FFMPEG_CACHE: Optional[Path] = None
+
+
 def find_ffmpeg() -> Optional[Path]:
-    """Locate ffmpeg executable on PATH."""
+    """Locate ffmpeg executable on PATH (cached once found)."""
+    global _FFMPEG_CACHE
+    if _FFMPEG_CACHE is not None and _FFMPEG_CACHE.is_file():
+        return _FFMPEG_CACHE
     which_path = shutil.which("ffmpeg")
-    return Path(which_path) if which_path else None
+    _FFMPEG_CACHE = Path(which_path) if which_path else None
+    return _FFMPEG_CACHE
 
 
 def check_mms_models_cached() -> dict[str, Any]:
@@ -464,6 +471,45 @@ class NeuralTTSEngine:
         async with self._async_semaphore:
             return await run_in_threadpool(self._synthesize_sync, cleaned_text, norm_lang)
 
+    def is_capable(self) -> bool:
+        """Return True when required MMS-TTS models, FFmpeg, and worker runtime exist locally."""
+        cache_info = check_mms_models_cached()
+        return bool(
+            cache_info["all_ready"]
+            and find_ffmpeg() is not None
+            and voice_router.INDIC_PYTHON.is_file()
+            and NEURAL_TTS_WORKER_SCRIPT.is_file()
+        )
+
+    def get_incapable_reason(self, status: Optional[dict[str, Any]] = None) -> tuple[str, str]:
+        """Return (reason, detail) explaining why offline MMS-TTS cannot run."""
+        info = status or self.get_status()
+        models = info.get("models") or {}
+        if not all((m or {}).get("ready") for m in models.values()):
+            return (
+                "offline_tts_models_missing",
+                "Required MMS-TTS models are not present in the local cache.",
+            )
+        if not info.get("ffmpeg_ready"):
+            return (
+                "ffmpeg_missing",
+                "FFmpeg is required to encode offline MP3 audio.",
+            )
+        if not voice_router.INDIC_PYTHON.is_file():
+            return (
+                "offline_tts_venv_missing",
+                "Offline Indic Python environment is missing.",
+            )
+        if not NEURAL_TTS_WORKER_SCRIPT.is_file():
+            return (
+                "offline_tts_worker_missing",
+                "Offline neural TTS worker script is missing.",
+            )
+        return (
+            "offline_tts_unavailable",
+            self.error or "Offline neural TTS worker is unavailable.",
+        )
+
     def get_status(self) -> dict[str, Any]:
         worker = self._worker
         if worker is not None and not worker.is_alive() and self.state == "ready":
@@ -474,19 +520,20 @@ class NeuralTTSEngine:
         ffmpeg_ready = find_ffmpeg() is not None
         indic_python_ready = voice_router.INDIC_PYTHON.is_file()
         worker_script_ready = NEURAL_TTS_WORKER_SCRIPT.is_file()
+        capable = bool(
+            cache_info["all_ready"]
+            and ffmpeg_ready
+            and indic_python_ready
+            and worker_script_ready
+        )
         worker_ready = worker is not None and worker.is_ready() and self.state == "ready"
         worker_pid = worker.pid if (worker is not None and worker.is_alive()) else None
         worker_mem = get_process_memory_mb(worker_pid) if worker_pid else None
         startup_info = worker.startup_info if worker is not None else {}
 
         return {
-            "available": bool(
-                cache_info["all_ready"]
-                and ffmpeg_ready
-                and indic_python_ready
-                and worker_script_ready
-                and worker_ready
-            ),
+            "capable": capable,
+            "available": bool(capable and worker_ready),
             "engine": NEURAL_TTS_ENGINE,
             "state": self.state,
             "models": cache_info["models"],

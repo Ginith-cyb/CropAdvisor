@@ -78,8 +78,10 @@ def main() -> int:
 
     # OrderedDict maps language -> (tokenizer, model, repo_id)
     lru_cache: OrderedDict[str, tuple] = OrderedDict()
+    kernel_warmed = False
 
     def _get_model_pair(language: str) -> tuple:
+        nonlocal kernel_warmed
         if language in lru_cache:
             lru_cache.move_to_end(language)
             return lru_cache[language]
@@ -89,10 +91,12 @@ def main() -> int:
         model = VitsModel.from_pretrained(repo_id, local_files_only=True)
         model.eval()
 
-        # Quick warmup on first load of this model so torch/OMP kernels initialize cleanly.
-        warmup_text = {"en": "Hello.", "ta": "வணக்கம்.", "kn": "ನಮಸ್ಕಾರ."}[language]
-        with torch.inference_mode():
-            _ = model(**tokenizer(warmup_text, return_tensors="pt")).waveform
+        # Warm up PyTorch/OMP kernels once per worker process to avoid redundant overhead on later loads.
+        if not kernel_warmed:
+            warmup_text = {"en": "Hello.", "ta": "வணக்கம்.", "kn": "ನಮಸ್ಕಾರ."}[language]
+            with torch.inference_mode():
+                _ = model(**tokenizer(warmup_text, return_tensors="pt")).waveform
+            kernel_warmed = True
 
         lru_cache[language] = (tokenizer, model, repo_id)
         while len(lru_cache) > cache_size:
@@ -159,7 +163,7 @@ def main() -> int:
                 inputs = tokenizer(text.strip(), return_tensors="pt")
                 with torch.inference_mode():
                     waveform = model(**inputs).waveform
-                waveform_np = waveform.squeeze().cpu().numpy()
+                waveform_np = waveform.reshape(-1).cpu().numpy()
                 sample_rate = int(model.config.sampling_rate)
                 sf.write(wav_path, waveform_np, sample_rate, subtype="PCM_16")
 

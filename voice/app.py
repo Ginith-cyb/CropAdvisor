@@ -580,12 +580,13 @@ async def synthesize_speech(payload: SynthesizeRequest) -> Response:
             )
 
         # mode == "auto": fast single-attempt online synthesis, automatic fallback to offline MMS-TTS.
-        offline_available = offline_tts.get_status()["available"]
+        offline_status = offline_tts.get_status()
+        offline_capable = bool(offline_status.get("capable"))
         try:
             mp3_bytes = await tts_client.synthesize(
                 payload.text,
                 payload.language,
-                max_retries_override=0 if offline_available else None,
+                max_retries_override=0 if offline_capable else None,
             )
             return _mp3_response(
                 mp3_bytes,
@@ -596,10 +597,19 @@ async def synthesize_speech(payload: SynthesizeRequest) -> Response:
                 fallback_used=False,
             )
         except TTSFallbackError as online_err:
-            if not offline_available:
-                err_payload = online_err.to_payload()
-                err_payload["offline_tts_available"] = False
-                return UTF8JSONResponse(status_code=online_err.status_code, content=err_payload)
+            if not offline_capable:
+                reason, detail = offline_tts.get_incapable_reason(offline_status)
+                return UTF8JSONResponse(
+                    status_code=503,
+                    content={
+                        "detail": detail,
+                        "error_code": "tts_offline_unavailable",
+                        "fallback_required": True,
+                        "offline_tts_available": False,
+                        "reason": reason,
+                        "online_fallback_reason": online_err.reason,
+                    },
+                )
 
             logger.info("Online TTS unavailable (%s); falling back to offline MMS-TTS.", online_err.reason)
             try:
@@ -614,10 +624,17 @@ async def synthesize_speech(payload: SynthesizeRequest) -> Response:
                     fallback_reason=online_err.reason,
                 )
             except OfflineTTSUnavailableError as off_err:
-                err_payload = online_err.to_payload()
-                err_payload["offline_tts_available"] = False
-                err_payload["offline_error_reason"] = off_err.reason
-                return UTF8JSONResponse(status_code=off_err.status_code, content=err_payload)
+                return UTF8JSONResponse(
+                    status_code=off_err.status_code,
+                    content={
+                        "detail": off_err.detail,
+                        "error_code": "tts_offline_unavailable",
+                        "fallback_required": True,
+                        "offline_tts_available": False,
+                        "reason": off_err.reason,
+                        "online_fallback_reason": online_err.reason,
+                    },
+                )
 
     except TTSValidationError as exc:
         return UTF8JSONResponse(
@@ -648,12 +665,15 @@ async def synthesize_speech(payload: SynthesizeRequest) -> Response:
         )
     except Exception:
         logger.exception("Unexpected error during TTS synthesis.")
-        fallback = TTSFallbackError(status_code=503, reason="provider_error")
-        err_payload = fallback.to_payload()
-        err_payload["offline_tts_available"] = offline_tts.get_status()["available"]
         return UTF8JSONResponse(
-            status_code=fallback.status_code,
-            content=err_payload,
+            status_code=503,
+            content={
+                "detail": "Unexpected internal error during speech synthesis.",
+                "error_code": "tts_internal_error",
+                "fallback_required": True,
+                "offline_tts_available": offline_tts.get_status()["available"],
+                "reason": "internal_error",
+            },
         )
 
 
