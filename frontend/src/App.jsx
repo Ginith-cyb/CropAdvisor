@@ -85,8 +85,18 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [appMode, setAppMode] = useState("online"); // online | offline
   const [language, setLanguage] = useState(getInitialLanguage);
+  const languageRef = useRef(language);
+  useEffect(() => {
+    languageRef.current = language;
+  }, [language]);
+
+  const ttsControllerRef = useRef(null);
   const handleLanguageChange = useCallback((nextLang) => {
     if (!SUPPORTED_LANGUAGE_CODES.has(nextLang)) return;
+    if (nextLang !== languageRef.current) {
+      ttsControllerRef.current?.stop();
+    }
+    languageRef.current = nextLang;
     setLanguage(nextLang);
     try {
       window.localStorage.setItem(LANGUAGE_STORAGE_KEY, nextLang);
@@ -117,7 +127,6 @@ export default function App() {
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [reportMessageId, setReportMessageId] = useState(null);
 
-  const ttsControllerRef = useRef(null);
   const activeChatIdRef = useRef(activeChatId);
   const chatEndRef = useRef(null);
 
@@ -285,7 +294,7 @@ export default function App() {
               ? `Voice: ${nextStatus.engine} (offline fallback)`
               : `Voice: ${nextStatus.engine}`
           );
-        } else if (nextStatus.state === "idle") {
+        } else if (nextStatus.state === "idle" || nextStatus.state === "error") {
           setTtsBadge("");
         }
         if (nextStatus.state === "error" && nextStatus.error) {
@@ -299,10 +308,18 @@ export default function App() {
     ttsControllerRef.current?.stop();
   }, []);
 
-  const playSpeech = useCallback((entryId, text, lang) => {
-    setErrorBanner("");
-    return ttsControllerRef.current?.play(entryId, text, lang);
-  }, []);
+  const playSpeech = useCallback(
+    (entryId, text, lang, explicitMode = null) => {
+      setErrorBanner("");
+      const effectiveMode =
+        explicitMode ||
+        (appMode === "offline" || !isOnline ? "offline" : "auto");
+      return ttsControllerRef.current?.play(entryId, text, lang, {
+        mode: effectiveMode
+      });
+    },
+    [appMode, isOnline]
+  );
 
   const handleMicStateChange = useCallback(
     (nextMicState) => {
@@ -314,10 +331,10 @@ export default function App() {
     [stopSpeech]
   );
 
-  // Stop playback and abort in-flight synthesis when switching chats, modes, or unmounting
+  // Stop playback and abort in-flight synthesis when switching chats, modes, languages, or unmounting
   useEffect(() => {
     stopSpeech();
-  }, [activeChatId, appMode, stopSpeech]);
+  }, [activeChatId, appMode, language, stopSpeech]);
 
   useEffect(() => {
     return () => {
@@ -671,7 +688,12 @@ export default function App() {
               <button
                 type="button"
                 className="icon-btn"
-                onClick={() => setErrorBanner("")}
+                onClick={() => {
+                  setErrorBanner("");
+                  if (ttsStatus.state === "error") {
+                    stopSpeech();
+                  }
+                }}
                 aria-label="Dismiss error"
               >
                 ✕

@@ -186,8 +186,9 @@ export default function Sidebar({
         ) : (
           <div style={{ padding: "0.5rem" }}>
             <p className="small-note">
-              Offline Guidance works without internet using 18 verified crop
-              records in English, Tamil, and Kannada.
+              Offline Guidance works without internet using 18 source-checked
+              crop records (agricultural expert review pending) in English,
+              Tamil, and Kannada.
             </p>
           </div>
         )}

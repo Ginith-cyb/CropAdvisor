@@ -212,7 +212,13 @@ export default function MessageCard({
                     <span>{src.source_name || "Agricultural Reference"}</span>
                   )}
                   {src.review_status && (
-                    <span className="small-note"> — {src.review_status}</span>
+                    <span className="small-note">
+                      {" "}
+                      —{" "}
+                      {src.review_status === "source_checked_expert_review_pending"
+                        ? "Source-checked (expert review pending)"
+                        : src.review_status.replace(/_/g, " ")}
+                    </span>
                   )}
                 </li>
               ))}

@@ -34,6 +34,13 @@ function unavailable(language, reason) {
   };
 }
 
+export function getOfflineNotice(language, reason = "clarification_required") {
+  if (!LANGUAGES.includes(language)) {
+    throw new Error("Unsupported language");
+  }
+  return unavailable(language, reason);
+}
+
 function blockedQuestion(text) {
   const blocked = [
     "weather", "forecast", "rain tomorrow",

@@ -2,6 +2,7 @@ import {
   matchOfflineQuestion,
   listOfflineTopics,
   getOfflineTopicAdvice,
+  getOfflineNotice,
   verifyKnowledgeBundle,
   saveOfflineBundle,
   loadOfflineBundle,
@@ -51,9 +52,37 @@ export function clearAccountLocalData() {
   }
 }
 
+export function resolveOfflineHistoryItem(item, language, bundle) {
+  if (!item || item.role === "user") {
+    return item;
+  }
+
+  if (item.kind === "offline_record" && item.record_id) {
+    const localized = getOfflineTopicAdvice(item.record_id, language, bundle);
+    return {
+      ...localized,
+      entry_id: item.entry_id,
+      record_id: item.record_id,
+      role: "assistant"
+    };
+  }
+
+  if (item.kind === "offline_notice" && item.routing_status) {
+    const notice = getOfflineNotice(language, item.routing_status);
+    return {
+      ...notice,
+      entry_id: item.entry_id,
+      role: "assistant"
+    };
+  }
+
+  return item;
+}
+
 export {
   matchOfflineQuestion,
   listOfflineTopics,
   getOfflineTopicAdvice,
+  getOfflineNotice,
   verifyKnowledgeBundle
 };

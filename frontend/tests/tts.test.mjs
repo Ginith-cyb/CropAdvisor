@@ -1,8 +1,13 @@
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 
 import { splitTextForTts } from "../src/services/ttsChunker.js";
 import { createTtsPlaybackController } from "../src/services/ttsPlayer.js";
+
+const bundle = JSON.parse(
+  readFileSync(new URL("../../offline/knowledge_bundle.json", import.meta.url), "utf8")
+);
 
 test("splitTextForTts handles empty and punctuation-only input", () => {
   assert.deepEqual(splitTextForTts("", "en"), []);
@@ -236,4 +241,159 @@ test("playback controller surfaces synthesis errors and prevents duplicate play 
   assert.equal(last.state, "error");
   assert.equal(last.error, "Offline neural TTS synthesis timed out.");
   assert.ok(!states.some((s) => s.state === "speaking"));
+});
+
+test("splitTextForTts chunks longest offline EN/TA/KN records within timeout-safe 160-char bounds", () => {
+  const targets = {
+    en: "rice_pest_001",
+    ta: "groundnut_disease_001",
+    kn: "groundnut_disease_001"
+  };
+
+  for (const [lang, recordId] of Object.entries(targets)) {
+    const entry = bundle.entries.find((e) => e.id === recordId);
+    assert.ok(entry, `Missing record ${recordId}`);
+    const g = entry.offline_guidance[lang];
+    const full = `${g.advice} ${g.follow_up_question}`.trim();
+    const chunks = splitTextForTts(full, lang);
+    assert.ok(chunks.length >= 2, `Expected >=2 chunks for ${lang} ${recordId}`);
+    for (const chunk of chunks) {
+      assert.ok(chunk.length <= 160, `Chunk exceeded 160 chars for ${lang}: ${chunk.length}`);
+    }
+    assert.equal(chunks.join(" "), full);
+  }
+});
+
+test("playback controller passes explicit offline mode on every chunk and aborts prefetch on playback error", async () => {
+  const states = [];
+  const modesSeen = [];
+  let prefetchAborted = false;
+
+  const synthesize = async (chunk, lang, mode, { signal }) => {
+    modesSeen.push({ chunkLen: chunk.length, lang, mode });
+    if (modesSeen.length === 2) {
+      return new Promise((resolve, reject) => {
+        const t = setTimeout(() => resolve({ blob: { text: chunk }, engine: "mms-tts" }), 200);
+        signal.addEventListener("abort", () => {
+          clearTimeout(t);
+          prefetchAborted = true;
+          reject(Object.assign(new Error("Aborted"), { name: "AbortError" }));
+        });
+      });
+    }
+    return { blob: { text: chunk }, engine: "mms-tts", fallbackUsed: false };
+  };
+
+  const createAudio = () => ({
+    paused: true,
+    ended: false,
+    onended: null,
+    onerror: null,
+    onplaying: null,
+    removeAttribute() {},
+    load() {},
+    pause() {
+      this.paused = true;
+    },
+    play() {
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          this.paused = false;
+          if (this.onplaying) this.onplaying();
+          resolve();
+          setTimeout(() => {
+            if (this.onerror) this.onerror();
+          }, 15);
+        }, 5);
+      });
+    }
+  });
+
+  const controller = createTtsPlaybackController({
+    synthesize,
+    onStateChange: (s) => states.push(s),
+    createObjectUrl: () => "blob:mock/offline",
+    revokeObjectUrl: () => {},
+    createAudio
+  });
+
+  const taText = bundle.entries.find((e) => e.id === "groundnut_disease_001").offline_guidance.ta.advice;
+  await controller.play("offline-rec-1", taText, "ta", { mode: "offline" });
+
+  assert.ok(modesSeen.length >= 2);
+  assert.ok(modesSeen.every((m) => m.mode === "offline" && m.lang === "ta"));
+  assert.equal(prefetchAborted, true, "In-flight prefetch must be aborted when current chunk fails");
+  assert.equal(states[states.length - 1].state, "error");
+});
+
+test("playback controller leaves speaking state on chunk 2 timeout error", async () => {
+  const states = [];
+  let calls = 0;
+
+  const synthesize = async (chunk) => {
+    calls += 1;
+    if (calls === 2) {
+      throw new Error("Offline neural TTS synthesis timed out.");
+    }
+    return { blob: { text: chunk }, engine: "mms-tts", fallbackUsed: false };
+  };
+
+  const { createAudio } = makeMockAudioFactory({ playDelayMs: 5, durationMs: 25 });
+  const controller = createTtsPlaybackController({
+    synthesize,
+    onStateChange: (s) => states.push(s),
+    createObjectUrl: () => "blob:mock/timeout",
+    revokeObjectUrl: () => {},
+    createAudio
+  });
+
+  const knEntry = bundle.entries.find((e) => e.id === "groundnut_disease_001").offline_guidance.kn;
+  await controller.play("offline-kn-1", `${knEntry.advice} ${knEntry.follow_up_question}`, "kn", {
+    mode: "offline"
+  });
+
+  assert.ok(states.some((s) => s.state === "speaking"), "Chunk 0 should have played");
+  const last = states[states.length - 1];
+  assert.equal(last.state, "error");
+  assert.equal(last.entryId, null);
+  assert.equal(last.error, "Offline neural TTS synthesis timed out.");
+});
+
+test("playback controller cancels previous audio when language changes for same entry", async () => {
+  const states = [];
+  const calls = [];
+  let firstAborted = false;
+
+  const synthesize = async (chunk, lang, mode, { signal }) => {
+    calls.push({ lang, mode });
+    if (calls.length === 1) {
+      return new Promise((resolve, reject) => {
+        const t = setTimeout(() => resolve({ blob: { text: chunk }, engine: "mms-tts" }), 200);
+        signal.addEventListener("abort", () => {
+          clearTimeout(t);
+          firstAborted = true;
+          reject(Object.assign(new Error("Aborted"), { name: "AbortError" }));
+        });
+      });
+    }
+    return { blob: { text: chunk }, engine: "mms-tts", fallbackUsed: false };
+  };
+
+  const { createAudio } = makeMockAudioFactory({ playDelayMs: 2, durationMs: 10 });
+  const controller = createTtsPlaybackController({
+    synthesize,
+    onStateChange: (s) => states.push(s),
+    createObjectUrl: () => "blob:mock/langswitch",
+    revokeObjectUrl: () => {},
+    createAudio
+  });
+
+  const p1 = controller.play("rec-1", "English guidance text.", "en", { mode: "offline" });
+  await new Promise((r) => setTimeout(r, 15));
+  const p2 = controller.play("rec-1", "வணக்கம்.", "ta", { mode: "offline" });
+  await Promise.all([p1, p2]);
+
+  assert.equal(firstAborted, true);
+  assert.deepEqual(calls.map((c) => c.lang), ["en", "ta"]);
+  assert.equal(states[states.length - 1].state, "completed");
 });

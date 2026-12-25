@@ -21,6 +21,8 @@ export function createTtsPlaybackController({
   let sessionCounter = 0;
   let activeSessionId = 0;
   let activeEntryId = null;
+  let activeLanguage = null;
+  let activeMode = null;
   let activeController = null;
   let activeAudio = null;
   const activeUrls = new Set();
@@ -78,6 +80,8 @@ export function createTtsPlaybackController({
     sessionCounter += 1;
     activeSessionId = sessionCounter;
     activeEntryId = null;
+    activeLanguage = null;
+    activeMode = null;
 
     if (wasActive && !silent) {
       emitState({ state: "stopping", entryId: null });
@@ -152,7 +156,7 @@ export function createTtsPlaybackController({
         .then(() => audio.play())
         .then(() => {
           // Some environments/mocks resolve play() without firing onplaying
-          if (!audio.paused) {
+          if (!audio.paused && !audio.ended) {
             markPlaying();
           }
         })
@@ -162,10 +166,18 @@ export function createTtsPlaybackController({
     });
   }
 
-  async function play(entryId, text, language) {
-    // Prevent duplicate concurrent requests for the exact same active entry
+  async function play(entryId, text, language, options = {}) {
+    const requestedMode = options?.mode || "auto";
+    const mode =
+      requestedMode === "offline" || requestedMode === "online"
+        ? requestedMode
+        : "auto";
+
+    // Prevent duplicate concurrent requests for the exact same active entry/language/mode
     if (
       activeEntryId === entryId &&
+      activeLanguage === language &&
+      activeMode === mode &&
       (currentState === "generating" || currentState === "speaking")
     ) {
       return;
@@ -186,6 +198,8 @@ export function createTtsPlaybackController({
     const sessionId = ++sessionCounter;
     activeSessionId = sessionId;
     activeEntryId = entryId;
+    activeLanguage = language;
+    activeMode = mode;
     const controller = new AbortController();
     activeController = controller;
 
@@ -204,7 +218,7 @@ export function createTtsPlaybackController({
       });
 
       // Request #1: generate chunk 0 before playback starts
-      let currentResult = await synthesize(chunks[0], language, "auto", {
+      let currentResult = await synthesize(chunks[0], language, mode, {
         signal: controller.signal
       });
 
@@ -227,7 +241,7 @@ export function createTtsPlaybackController({
         let nextSettled = false;
         let nextPromise = null;
         if (i + 1 < chunks.length) {
-          nextPromise = synthesize(chunks[i + 1], language, "auto", {
+          nextPromise = synthesize(chunks[i + 1], language, mode, {
             signal: controller.signal
           }).then(
             (data) => {
@@ -288,6 +302,8 @@ export function createTtsPlaybackController({
 
       if (sessionId === activeSessionId && !controller.signal.aborted) {
         activeEntryId = null;
+        activeLanguage = null;
+        activeMode = null;
         activeController = null;
         emitState({
           state: "completed",
@@ -308,8 +324,16 @@ export function createTtsPlaybackController({
         return;
       }
 
+      // Abort any in-flight prefetched chunk immediately on error
+      try {
+        controller.abort();
+      } catch {
+        // Ignore abort errors
+      }
       cleanupMedia();
       activeEntryId = null;
+      activeLanguage = null;
+      activeMode = null;
       activeController = null;
 
       if (err?.name === "NotAllowedError") {

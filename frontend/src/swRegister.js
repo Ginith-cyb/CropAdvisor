@@ -1,5 +1,5 @@
 export function registerServiceWorker() {
-  if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
+  if (import.meta.env.DEV || typeof window === "undefined" || !("serviceWorker" in navigator)) {
     return;
   }
   window.addEventListener("load", () => {

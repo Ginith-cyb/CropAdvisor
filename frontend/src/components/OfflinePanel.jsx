@@ -1,11 +1,18 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
-  getOfflineTopicAdvice,
   listOfflineTopics,
-  matchOfflineQuestion
+  matchOfflineQuestion,
+  resolveOfflineHistoryItem
 } from "../services/offline.js";
 import MessageCard from "./MessageCard.jsx";
 import VoiceMicBar from "./VoiceMicBar.jsx";
+
+function formatReviewStatus(status) {
+  if (status === "source_checked_expert_review_pending") {
+    return "Source-checked (expert review pending)";
+  }
+  return String(status || "").replace(/_/g, " ");
+}
 
 export default function OfflinePanel({
   bundle,
@@ -21,6 +28,12 @@ export default function OfflinePanel({
   const [autoDetectVoice, setAutoDetectVoice] = useState(false);
   const [draftText, setDraftText] = useState("");
   const [history, setHistory] = useState([]);
+  const seqRef = useRef(0);
+
+  const nextId = (prefix) => {
+    seqRef.current += 1;
+    return `${prefix}-${seqRef.current}`;
+  };
 
   const topics = useMemo(() => {
     if (!bundle) return [];
@@ -35,40 +48,72 @@ export default function OfflinePanel({
     );
   }, [bundle, language, filter]);
 
+  // Dynamically resolve stored offline record IDs and notices into the active language
+  const localizedHistory = useMemo(
+    () => history.map((item) => resolveOfflineHistoryItem(item, language, bundle)),
+    [history, language, bundle]
+  );
+
+  const handlePlayOfflineSpeech = (entryId, text, lang) => {
+    if (!onPlaySpeech) return;
+    // Always pass explicit offline mode so offline advisory playback uses MMS-TTS only
+    onPlaySpeech(entryId, text, lang, "offline");
+  };
+
+  const buildAssistantHistoryEntry = (result, idPrefix) => {
+    if (result.response_kind === "offline_knowledge" && result.entry_id) {
+      return {
+        entry_id: nextId(`${idPrefix}-${result.entry_id}`),
+        role: "assistant",
+        kind: "offline_record",
+        record_id: result.entry_id
+      };
+    }
+
+    if (result.response_kind === "unavailable" && result.routing_status) {
+      return {
+        entry_id: nextId(idPrefix),
+        role: "assistant",
+        kind: "offline_notice",
+        routing_status: result.routing_status
+      };
+    }
+
+    return {
+      ...result,
+      entry_id: nextId(idPrefix),
+      role: "assistant"
+    };
+  };
+
   const handleOfflineQuestion = async (question, lang = language) => {
     if (!bundle) return;
     if (onStopSpeech) onStopSpeech();
     const userItem = {
-      entry_id: `offline-u-${Date.now()}`,
+      entry_id: nextId("offline-u"),
       role: "user",
       content: question
     };
     const result = matchOfflineQuestion(question, lang, bundle);
-    const botItem = {
-      entry_id: `offline-a-${Date.now()}`,
-      role: "assistant",
-      ...result
-    };
+    const botItem = buildAssistantHistoryEntry(result, "offline-a");
     setHistory((prev) => [...prev, userItem, botItem]);
   };
 
   const handleSelectTopic = (topic) => {
     if (!bundle) return;
     if (onStopSpeech) onStopSpeech();
-    const result = getOfflineTopicAdvice(topic.entry_id, language, bundle);
-    setHistory((prev) => [
-      ...prev,
-      {
-        entry_id: `offline-topic-u-${Date.now()}`,
-        role: "user",
-        content: `${topic.crop_name} — ${topic.category}`
-      },
-      {
-        entry_id: `offline-topic-a-${Date.now()}`,
-        role: "assistant",
-        ...result
-      }
-    ]);
+    const userItem = {
+      entry_id: nextId("offline-topic-u"),
+      role: "user",
+      content: `${topic.crop_name} — ${topic.category}`
+    };
+    const botItem = {
+      entry_id: nextId(`offline-topic-a-${topic.entry_id}`),
+      role: "assistant",
+      kind: "offline_record",
+      record_id: topic.entry_id
+    };
+    setHistory((prev) => [...prev, userItem, botItem]);
   };
 
   return (
@@ -78,22 +123,22 @@ export default function OfflinePanel({
           <div className="status-banner warning">
             <p>
               <strong>Offline Crop Guidance Mode:</strong> Limited to{" "}
-              {bundle?.entry_count || 18} pre-cached agricultural records across
-              8 crops. Source-checked, but agricultural expert review remains
-              necessary. Fresh weather forecasts, Gemini AI reasoning, and PDF
-              report generation require an internet connection.
+              {bundle?.entry_count || 18} source-checked agricultural records
+              across 8 crops (agricultural expert review pending). Fresh weather
+              forecasts, Gemini AI reasoning, and PDF report generation require
+              an internet connection.
             </p>
           </div>
 
-          {history.length > 0 && (
+          {localizedHistory.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
-              {history.map((item) => (
+              {localizedHistory.map((item) => (
                 <MessageCard
                   key={item.entry_id}
                   item={item}
                   speakingId={speakingId}
                   ttsStatus={ttsStatus}
-                  onPlaySpeech={onPlaySpeech}
+                  onPlaySpeech={handlePlayOfflineSpeech}
                   onStopSpeech={onStopSpeech}
                   onAskFollowUp={(q) => handleOfflineQuestion(q, language)}
                 />
@@ -141,7 +186,7 @@ export default function OfflinePanel({
                   <strong>{topic.crop_name}</strong>
                   <span>{topic.category.replace(/_/g, " ")}</span>
                   <span style={{ fontSize: "0.75rem" }}>
-                    {topic.review_status.replace(/_/g, " ")}
+                    {formatReviewStatus(topic.review_status)}
                   </span>
                 </button>
               ))}

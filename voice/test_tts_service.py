@@ -130,6 +130,25 @@ class TestVoiceTTSRouting(unittest.TestCase):
         body = resp.json()
         self.assertEqual(body["reason"], "missing_api_key")
 
+    def test_offline_mode_bypasses_online_client_and_returns_mms_tts(self) -> None:
+        async def fake_offline_synth(_text: str, language: str):
+            return FAKE_MP3, {"model": "facebook/mms-tts-kan", "loaded_languages": [language]}
+
+        with (
+            patch.object(voice_app.tts_client, "synthesize", side_effect=AssertionError("Online TTS must not be called")),
+            patch.object(voice_app.offline_tts, "synthesize", side_effect=fake_offline_synth),
+        ):
+            resp = self.client.post(
+                "/synthesize",
+                json={"text": "ನಮಸ್ಕಾರ.", "language": "kn", "mode": "offline"},
+            )
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.headers.get("X-TTS-Engine"), "mms-tts")
+        self.assertEqual(resp.headers.get("X-TTS-Mode"), "offline")
+        self.assertEqual(resp.headers.get("X-TTS-Fallback-Used"), "false")
+        self.assertEqual(resp.content, FAKE_MP3)
+
 
 if __name__ == "__main__":
     unittest.main()

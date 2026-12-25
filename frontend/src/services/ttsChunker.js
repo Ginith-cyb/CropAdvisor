@@ -7,11 +7,11 @@
  */
 
 export const DEFAULT_TTS_CHUNK_CONFIG = Object.freeze({
-  firstChunkMinChars: 40,
-  firstChunkMaxChars: 150,
-  maxChars: 220,
-  minChars: 30,
-  hardMaxChars: 250
+  firstChunkMinChars: 35,
+  firstChunkMaxChars: 120,
+  maxChars: 160,
+  minChars: 25,
+  hardMaxChars: 180
 });
 
 const SUPPORTED_LOCALES = {
@@ -64,7 +64,7 @@ export function resolveTtsChunkConfig(overrides = {}) {
   );
   const hardMaxChars = clampInt(
     overrides.hardMaxChars,
-    Math.max(maxChars + 30, DEFAULT_TTS_CHUNK_CONFIG.hardMaxChars),
+    Math.max(maxChars + 20, DEFAULT_TTS_CHUNK_CONFIG.hardMaxChars),
     maxChars,
     450
   );
