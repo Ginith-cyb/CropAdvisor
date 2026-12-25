@@ -1,0 +1,105 @@
+[
+  {
+    "id": "maize_pest_001",
+    "crop_id": "maize",
+    "aliases": {
+      "en": ["maize", "corn", "makkacholam", "mekkejola"],
+      "ta": ["மக்காச்சோளம்", "மக்காசோளம்"],
+      "kn": ["ಮೆಕ್ಕೆಜೋಳ", "ಮುಸುಕಿನ ಜೋಳ", "ಜೋಳ"]
+    },
+    "category": "pest_control",
+    "symptom_groups": [
+      [
+        "fall armyworm",
+        "armyworm",
+        "whorl damage",
+        "ragged holes",
+        "window pane",
+        "sawdust frass",
+        "frass in whorl",
+        "படைப்புழு",
+        "குருத்து புழு",
+        "ಸೈನಿಕ ಹುಳು",
+        "ಸುಳಿ ಹುಳು"
+      ],
+      [
+        "caterpillar in whorl",
+        "larvae in whorl",
+        "leaf scraping",
+        "குருத்தில் புழு",
+        "ಸುಳಿಯಲ್ಲಿ ಹುಳು"
+      ]
+    ],
+    "symptoms": [
+      "window-pane leaf scraping by young larvae",
+      "ragged holes in whorl leaves with sawdust-like frass",
+      "caterpillars feeding inside the central maize whorl"
+    ],
+    "possible_causes": [
+      "Fall armyworm (Spodoptera frugiperda) infestation",
+      "Maize stem borer or cob borer damage"
+    ],
+    "verified_facts": [
+      "Fall armyworm larvae feed inside the central maize whorl and leave ragged holes and frass.",
+      "Pheromone traps and border crops such as cowpea or sorghum help monitor and intercept pests.",
+      "Early-stage botanical/bio-pesticide interventions are preferred before heavy cob-stage damage."
+    ],
+    "recommended_actions": [
+      "Inspect the central whorl carefully for larvae, egg masses, or fresh sawdust-like frass.",
+      "Hand-pick and destroy visible egg masses and young larvae in small plots.",
+      "Install pheromone traps and consider deep ploughing after harvest to expose pupae.",
+      "Consult your local KVK or agricultural officer before selecting targeted whorl-stage bio-pesticides or insecticides."
+    ],
+    "precautions": [
+      "Confirm whether damage is fall armyworm or stem borer before treatment.",
+      "Avoid indiscriminate broad-spectrum sprays that harm beneficial parasitoids.",
+      "Do not invent chemical names or dosages."
+    ],
+    "region": "India - general guidance",
+    "source_name": "Tamil Nadu Agricultural University",
+    "source_url": "https://agritech.tnau.ac.in/crop_protection/maize_pests.html",
+    "source_attribution": "TNAU Agritech Portal - Pests of Maize",
+    "review_status": "source_checked_expert_review_pending",
+    "last_verified": "2026-12-18"
+  },
+  {
+    "id": "maize_yield_001",
+    "crop_id": "maize",
+    "aliases": {
+      "en": ["maize", "corn", "makkacholam", "mekkejola"],
+      "ta": ["மக்காச்சோளம்", "மக்காசோளம்"],
+      "kn": ["ಮೆಕ್ಕೆಜೋಳ", "ಮುಸುಕಿನ ಜೋಳ", "ಜೋಳ"]
+    },
+    "category": "crop_yield",
+    "symptoms": [
+      "poor cob filling",
+      "small cobs",
+      "reduced maize yield"
+    ],
+    "possible_causes": [
+      "Moisture stress during tasseling and silking",
+      "Overcrowding or uneven plant spacing",
+      "Nutrient deficiency"
+    ],
+    "verified_facts": [
+      "Tasseling, silking, and grain filling are highly sensitive to moisture stress in maize.",
+      "Proper row and plant spacing supports sunlight interception and cob development.",
+      "Balanced soil-test-based nutrition improves cob size and grain set."
+    ],
+    "recommended_actions": [
+      "Check soil moisture and avoid water stress during tasseling and silking.",
+      "Inspect cobs and whorls for hidden borer or armyworm damage.",
+      "Base fertilizer decisions on soil test results and crop stage."
+    ],
+    "precautions": [
+      "Do not apply excessive fertilizers without soil assessment.",
+      "Avoid waterlogging in poorly drained maize fields."
+    ],
+    "region": "India - general guidance",
+    "source_name": "Tamil Nadu Agricultural University",
+    "source_url": "https://agritech.tnau.ac.in/agriculture/crop_production_varieties.html",
+    "source_attribution": "TNAU Agritech Portal - Crop Production",
+    "review_status": "source_checked_expert_review_pending",
+    "last_verified": "2026-12-18"
+  }
+]

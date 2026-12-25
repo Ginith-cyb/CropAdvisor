@@ -1,0 +1,73 @@
+{
+  "results": [
+    {
+      "result": {
+        "status": "success",
+        "original_language": "en",
+        "report": {
+          "crop": "Tomato",
+          "problem_description": "Synthetic test report describing yellowing leaves.",
+          "possible_causes": [
+            "The exact cause requires further inspection."
+          ],
+          "recommended_solutions": [
+            "Inspect the affected plants."
+          ],
+          "maintenance_and_prevention": [
+            "Monitor crop conditions regularly."
+          ],
+          "precautions": [
+            "Avoid treatment without identifying the cause."
+          ],
+          "follow_up_question": "When did the symptoms begin?"
+        }
+      }
+    },
+    {
+      "result": {
+        "status": "success",
+        "original_language": "ta",
+        "report": {
+          "crop": "Tomato",
+          "problem_description": "Synthetic test report describing yellowing leaves.",
+          "possible_causes": [
+            "The exact cause requires further inspection."
+          ],
+          "recommended_solutions": [
+            "Inspect the affected plants."
+          ],
+          "maintenance_and_prevention": [
+            "Monitor crop conditions regularly."
+          ],
+          "precautions": [
+            "Avoid treatment without identifying the cause."
+          ],
+          "follow_up_question": "When did the symptoms begin?"
+        }
+      }
+    },
+    {
+      "result": {
+        "status": "success",
+        "original_language": "kn",
+        "report": {
+          "crop": "Tomato",
+          "problem_description": "Synthetic test report describing yellowing leaves.",
+          "possible_causes": [
+            "The exact cause requires further inspection."
+          ],
+          "recommended_solutions": [
+            "Inspect the affected plants."
+          ],
+          "maintenance_and_prevention": [
+            "Monitor crop conditions regularly."
+          ],
+          "precautions": [
+            "Avoid treatment without identifying the cause."
+          ],
+          "follow_up_question": "When did the symptoms begin?"
+        }
+      }
+    }
+  ]
+}

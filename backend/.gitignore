@@ -1,0 +1,23 @@
+/.venv/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+*.db
+*.sqlite
+*.sqlite3
+.pytest_cache/
+
+# Local databases, SQLite sidecars and generated development artifacts
+*.db-*
+*.sqlite-*
+*.sqlite3-*
+*.bak
+*.zip
+/install_*.py
+/auth_test.html
+/run_auth_test.py
+/benchmarks/
+/benchmark_*.py
+/data/

@@ -1,0 +1,103 @@
+[
+  {
+    "id": "pigeon_pea_pest_001",
+    "crop_id": "pigeon_pea",
+    "aliases": {
+      "en": ["pigeon pea", "pigeonpea", "redgram", "red gram", "tur", "toor", "thuvarai", "togari"],
+      "ta": ["துவரை", "துவரம்"],
+      "kn": ["ತೊಗರಿ", "ತೊಗರಿಬೇಳೆ"]
+    },
+    "category": "pest_control",
+    "symptom_groups": [
+      [
+        "pod borer",
+        "holes in pods",
+        "pod holes",
+        "boreholes",
+        "caterpillars on pods",
+        "காய் துளைப்பான்",
+        "காய்களில் துளைகள்",
+        "காய்களில் புழு",
+        "ಕಾಯಿ ಕೊರಕ",
+        "ಕಾಯಿಗಳಲ್ಲಿ ರಂಧ್ರಗಳು",
+        "ಕಾಯಿ ಹುಳು"
+      ],
+      [
+        "webbed flowers",
+        "webbed pods",
+        "flower webbing",
+        "maruca",
+        "பூக்களில் வலை",
+        "ಹೂವುಗಳಲ್ಲಿ ಬಲೆ"
+      ]
+    ],
+    "symptoms": [
+      "round boreholes in developing pods with larvae feeding inside",
+      "flowers, buds, and pods webbed together by larvae"
+    ],
+    "possible_causes": [
+      "Gram pod borer (Helicoverpa armigera)",
+      "Spotted pod borer (Maruca vitrata)"
+    ],
+    "verified_facts": [
+      "Helicoverpa larvae chew round boreholes into pods and feed on developing seeds.",
+      "Maruca larvae web flowers, buds, and pods together and feed inside.",
+      "Pheromone traps, bird perches, and border crops like maize or sunflower support IPM."
+    ],
+    "recommended_actions": [
+      "Inspect flower clusters for webbing and developing pods for round boreholes.",
+      "Install pod borer pheromone traps and erect bird perches in the field.",
+      "Consult your local KVK or extension officer before applying biological agents (such as HaNPV or Bt) or threshold-based insecticides."
+    ],
+    "precautions": [
+      "Confirm whether gram pod borer or spotted pod borer is dominant before selecting control measures.",
+      "Do not invent pesticide products or spray dosages."
+    ],
+    "region": "India - general guidance",
+    "source_name": "Tamil Nadu Agricultural University",
+    "source_url": "https://agritech.tnau.ac.in/crop_protection/redgram_pests_diseases.html",
+    "source_attribution": "TNAU Agritech Portal - Pests and Diseases of Redgram",
+    "review_status": "source_checked_expert_review_pending",
+    "last_verified": "2026-12-18"
+  },
+  {
+    "id": "pigeon_pea_yield_001",
+    "crop_id": "pigeon_pea",
+    "aliases": {
+      "en": ["pigeon pea", "pigeonpea", "redgram", "red gram", "tur", "toor", "thuvarai", "togari"],
+      "ta": ["துவரை", "துவரம்"],
+      "kn": ["ತೊಗರಿ", "ತೊಗರಿಬೇಳೆ"]
+    },
+    "category": "crop_yield",
+    "symptoms": [
+      "flower drop",
+      "poor pod setting",
+      "low redgram yield"
+    ],
+    "possible_causes": [
+      "Moisture stress or sudden temperature extremes during flowering",
+      "Pod borer or flower-feeding insect damage",
+      "Drainage issues or waterlogging"
+    ],
+    "verified_facts": [
+      "Pigeon pea is sensitive to waterlogging and severe moisture stress during flowering.",
+      "Flower drop can be caused by both environmental stress and insect damage.",
+      "Good drainage and timely pest scouting help protect pod retention."
+    ],
+    "recommended_actions": [
+      "Inspect dropped buds and flowers for insect feeding or webbing.",
+      "Check field drainage and soil moisture during flowering and pod initiation.",
+      "Seek local agricultural extension advice before using any foliar nutrient or hormone spray."
+    ],
+    "precautions": [
+      "Do not apply unverified hormone sprays or chemical doses.",
+      "Do not assume all flower drop is caused by pests without inspection."
+    ],
+    "region": "India - general guidance",
+    "source_name": "Tamil Nadu Agricultural University",
+    "source_url": "https://agritech.tnau.ac.in/agriculture/crop_production_varieties.html",
+    "source_attribution": "TNAU Agritech Portal - Crop Production",
+    "review_status": "source_checked_expert_review_pending",
+    "last_verified": "2026-12-18"
+  }
+]
