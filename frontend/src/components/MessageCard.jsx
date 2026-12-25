@@ -150,6 +150,21 @@ export default function MessageCard({
           <div className="emergency-box" role="alert">
             <strong>Immediate Medical Attention Required</strong>
             <p className="advice-text">{adviceText}</p>
+            {emergency?.reference_url && (
+              <p className="small-note" style={{ marginTop: "0.35rem", marginBottom: 0 }}>
+                Reference:{" "}
+                <a
+                  href={emergency.reference_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {emergency.reference_url}
+                </a>
+                {emergency.localization_review_status === "human_review_pending" &&
+                  speechLang !== "en" &&
+                  " — Localized wording pending human review"}
+              </p>
+            )}
           </div>
         )}
 

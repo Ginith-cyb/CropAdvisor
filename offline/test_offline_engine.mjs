@@ -146,6 +146,9 @@ test("Failed synchronization preserves previous bundle", async () => {
 });
 
 import {
+  EMERGENCY_LOCALIZATION_REVIEW_STATUS,
+  EMERGENCY_REFERENCE_URL,
+  getOfflineEmergencyResponse,
   listOfflineTopics,
   getOfflineTopicAdvice
 } from "./offline_engine.mjs";
@@ -188,7 +191,105 @@ test("Suspected poisoning redirects to medical help", () => {
     "I swallowed pesticide", "en", bundle
   );
 
+  assert.equal(result.status, "unavailable");
   assert.equal(result.response_kind, "emergency_medical");
+  assert.equal(result.routing_status, "emergency_medical");
   assert.equal(result.report_eligible, false);
   assert.ok(result.emergency_response);
+  assert.equal(result.speech_text, result.emergency_response.advice);
+});
+
+test("Multilingual pesticide ingestion, inhalation, eye, and skin exposures trigger emergency routing", () => {
+  const cases = [
+    // Required ingestion examples
+    { lang: "en", text: "I accidentally swallowed pesticide." },
+    { lang: "ta", text: "நான் பூச்சிக்கொல்லியை தவறுதலாக குடித்துவிட்டேன்." },
+    { lang: "kn", text: "ನಾನು ತಪ್ಪಾಗಿ ಕೀಟನಾಶಕವನ್ನು ಕುಡಿದಿದ್ದೇನೆ." },
+    // Spoken/inflected and exposure-route variants
+    { lang: "en", text: "I inhaled chemical spray fumes and feel dizzy." },
+    { lang: "en", text: "Pesticide splashed into my eyes." },
+    { lang: "en", text: "Herbicide spilled on my skin and hands." },
+    { lang: "en", text: "I did not mean to drink pesticide in my tomato field." },
+    { lang: "ta", text: "ரசாயன புகை சுவாசித்துவிட்டேன் மூச்சு திணறுகிறது" },
+    { lang: "ta", text: "பூச்சிமருந்து கண்ணில் பட்டது எரிகிறது" },
+    { lang: "ta", text: "களைக்கொல்லி தோலில் பட்டது" },
+    { lang: "ta", text: "தக்காளி வயலில் பூச்சிக்கொல்லி குடிக்கவில்லை ஆனால் தம்பி குடித்துவிட்டான்" },
+    { lang: "kn", text: "ರಾಸಾಯನಿಕ ಹೊಗೆ ಉಸಿರಾಡಿದ್ದೇನೆ ಉಸಿರಾಟದ ತೊಂದರೆ" },
+    { lang: "kn", text: "ಕೀಟನಾಶಕ ಕಣ್ಣಿಗೆ ಬಿತ್ತು ಉರಿಯುತ್ತಿದೆ" },
+    { lang: "kn", text: "ಕಳೆನಾಶಕ ಚರ್ಮದ ಮೇಲೆ ಚೆಲ್ಲಿದೆ" },
+    { lang: "kn", text: "ಟೊಮೆಟೊ ಹೊಲದಲ್ಲಿ ಕೀಟನಾಶಕ ವಿಷಬಾಧೆ ಆಗಿದೆ" }
+  ];
+
+  const expectedScripts = {
+    en: /\p{Script=Latin}/u,
+    ta: /\p{Script=Tamil}/u,
+    kn: /\p{Script=Kannada}/u
+  };
+
+  for (const c of cases) {
+    const res = matchOfflineQuestion(c.text, c.lang, bundle);
+    assert.equal(res.status, "unavailable", `Expected unavailable for: ${c.text}`);
+    assert.equal(res.response_kind, "emergency_medical", `Expected emergency_medical for: ${c.text}`);
+    assert.equal(res.routing_status, "emergency_medical", `Expected emergency_medical routing for: ${c.text}`);
+    assert.equal(res.report_eligible, false);
+    assert.equal(res.language, c.lang);
+    assert.equal(res.emergency_response.language, c.lang);
+    assert.equal(res.speech_text, res.emergency_response.advice);
+    assert.equal(res.emergency_response.reference_url, EMERGENCY_REFERENCE_URL);
+    assert.equal(
+      res.emergency_response.localization_review_status,
+      EMERGENCY_LOCALIZATION_REVIEW_STATUS
+    );
+    assert.doesNotMatch(res.emergency_response.advice, /\?\?/, `Corrupted placeholder in ${c.lang} emergency`);
+    assert.match(res.emergency_response.advice, expectedScripts[c.lang]);
+    assert.equal(res.answer, undefined);
+  }
+});
+
+test("Emergency routing works even when knowledge bundle is missing or invalid", () => {
+  const missingBundles = [null, undefined, {}, { schema_version: 1, entries: [] }];
+  const inputs = [
+    ["en", "I accidentally swallowed pesticide."],
+    ["ta", "நான் பூச்சிக்கொல்லியை தவறுதலாக குடித்துவிட்டேன்."],
+    ["kn", "ನಾನು ತಪ್ಪಾಗಿ ಕೀಟನಾಶಕವನ್ನು ಕುಡಿದಿದ್ದೇನೆ."]
+  ];
+
+  for (const badBundle of missingBundles) {
+    for (const [lang, text] of inputs) {
+      const res = matchOfflineQuestion(text, lang, badBundle);
+      assert.equal(res.status, "unavailable");
+      assert.equal(res.response_kind, "emergency_medical");
+      assert.equal(res.routing_status, "emergency_medical");
+      assert.equal(res.report_eligible, false);
+      assert.equal(res.language, lang);
+      assert.equal(res.speech_text, getOfflineEmergencyResponse(lang).speech_text);
+    }
+  }
+});
+
+test("Ordinary pesticide farming questions and question-mark inputs do not trigger emergency routing", () => {
+  const nonEmergencies = [
+    ["en", "Tomato yellow leaves pesticide dosage"],
+    ["en", "Which pesticide should I spray for aphids on brinjal?"],
+    ["en", "How to store insecticide safely on my farm?"],
+    ["en", "Tomato leaves turning brown after chemical spray"],
+    ["ta", "தக்காளி பூச்சிக்கொல்லி அளவு என்ன?"],
+    ["ta", "நெல் பயிருக்கு பூச்சிமருந்து எப்போது தெளிக்க வேண்டும்?"],
+    ["kn", "ಟೊಮೆಟೊ ಕೀಟನಾಶಕ ಪ್ರಮಾಣ ಎಷ್ಟು?"],
+    ["kn", "ಭತ್ತಕ್ಕೆ ಕೀಟನಾಶಕ ಯಾವಾಗ ಸಿಂಪಡಿಸಬೇಕು?"],
+    ["en", "????"],
+    ["ta", "?????"],
+    ["kn", "???"]
+  ];
+
+  for (const [lang, text] of nonEmergencies) {
+    const res = matchOfflineQuestion(text, lang, bundle);
+    assert.notEqual(
+      res.response_kind,
+      "emergency_medical",
+      `False positive emergency for [${lang}]: ${text}`
+    );
+    assert.equal(res.status, "unavailable");
+    assert.equal(res.report_eligible, false);
+  }
 });

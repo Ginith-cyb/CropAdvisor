@@ -3,6 +3,8 @@ import {
   listOfflineTopics,
   getOfflineTopicAdvice,
   getOfflineNotice,
+  getOfflineEmergencyResponse,
+  isOfflineChemicalEmergency,
   verifyKnowledgeBundle,
   saveOfflineBundle,
   loadOfflineBundle,
@@ -76,6 +78,15 @@ export function resolveOfflineHistoryItem(item, language, bundle) {
     };
   }
 
+  if (item.kind === "offline_emergency") {
+    const emergency = getOfflineEmergencyResponse(language);
+    return {
+      ...emergency,
+      entry_id: item.entry_id,
+      role: "assistant"
+    };
+  }
+
   return item;
 }
 
@@ -84,5 +95,7 @@ export {
   listOfflineTopics,
   getOfflineTopicAdvice,
   getOfflineNotice,
+  getOfflineEmergencyResponse,
+  isOfflineChemicalEmergency,
   verifyKnowledgeBundle
 };

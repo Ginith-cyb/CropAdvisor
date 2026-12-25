@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  getOfflineEmergencyResponse,
   getOfflineNotice,
   getOfflineTopicAdvice,
   listOfflineTopics,
@@ -26,6 +27,13 @@ function resolveHistoryItem(item, language) {
   if (item.kind === "offline_notice" && item.routing_status) {
     return {
       ...getOfflineNotice(language, item.routing_status),
+      entry_id: item.entry_id,
+      role: "assistant"
+    };
+  }
+  if (item.kind === "offline_emergency") {
+    return {
+      ...getOfflineEmergencyResponse(language),
       entry_id: item.entry_id,
       role: "assistant"
     };
@@ -104,4 +112,33 @@ test("unsupported offline questions use static localized notices without fabrica
   assert.equal(knNotice.language, "kn");
   assert.notEqual(enNotice.speech_text, taNotice.speech_text);
   assert.notEqual(taNotice.speech_text, knNotice.speech_text);
+});
+
+test("switching EN -> TA -> KN -> EN updates emergency referral and speech_text while keeping user message", () => {
+  const userMsg = {
+    entry_id: "offline-u-1",
+    role: "user",
+    content: "I accidentally swallowed pesticide."
+  };
+  const emergencyMsg = {
+    entry_id: "offline-a-2",
+    role: "assistant",
+    kind: "offline_emergency"
+  };
+
+  for (const lang of ["en", "ta", "kn", "en"]) {
+    const resolvedUser = resolveHistoryItem(userMsg, lang);
+    const resolvedEmergency = resolveHistoryItem(emergencyMsg, lang);
+
+    assert.equal(resolvedUser.content, "I accidentally swallowed pesticide.");
+    assert.equal(resolvedEmergency.entry_id, "offline-a-2");
+    assert.equal(resolvedEmergency.status, "unavailable");
+    assert.equal(resolvedEmergency.response_kind, "emergency_medical");
+    assert.equal(resolvedEmergency.routing_status, "emergency_medical");
+    assert.equal(resolvedEmergency.report_eligible, false);
+    assert.equal(resolvedEmergency.language, lang);
+    assert.equal(resolvedEmergency.emergency_response.language, lang);
+    assert.equal(resolvedEmergency.speech_text, resolvedEmergency.emergency_response.advice);
+    assert.doesNotMatch(resolvedEmergency.speech_text, /\?\?/);
+  }
 });

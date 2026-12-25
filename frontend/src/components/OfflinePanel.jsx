@@ -70,6 +70,14 @@ export default function OfflinePanel({
       };
     }
 
+    if (result.response_kind === "emergency_medical") {
+      return {
+        entry_id: nextId(idPrefix),
+        role: "assistant",
+        kind: "offline_emergency"
+      };
+    }
+
     if (result.response_kind === "unavailable" && result.routing_status) {
       return {
         entry_id: nextId(idPrefix),
@@ -87,7 +95,6 @@ export default function OfflinePanel({
   };
 
   const handleOfflineQuestion = async (question, lang = language) => {
-    if (!bundle) return;
     if (onStopSpeech) onStopSpeech();
     const userItem = {
       entry_id: nextId("offline-u"),
@@ -201,7 +208,7 @@ export default function OfflinePanel({
         onToggleAutoDetect={setAutoDetectVoice}
         onLanguageConfirmed={onLanguageChange}
         onSubmitQuestion={handleOfflineQuestion}
-        disabled={!bundle}
+        disabled={false}
         isBusy={false}
         onVoiceStateChange={onVoiceStateChange}
         draftText={draftText}

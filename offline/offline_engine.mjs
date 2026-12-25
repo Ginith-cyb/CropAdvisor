@@ -1,6 +1,186 @@
 const LANGUAGES = ["en", "ta", "kn"];
 const CACHE_KEY = "cropadvisor_offline_knowledge_v2";
 
+export const EMERGENCY_REFERENCE_URL = "https://aiims.edu/index.php/en/npic_intro";
+// Localized emergency referral wording requires human/medical review before public release.
+export const EMERGENCY_LOCALIZATION_REVIEW_STATUS = "human_review_pending";
+
+const EMERGENCY_MESSAGES = {
+  en: "If pesticide poisoning or harmful chemical exposure is suspected, seek medical help immediately. CropAdvisor cannot assess or treat a medical emergency.",
+  // Human review pending before public release.
+  ta: "பூச்சிக்கொல்லி விஷபாதிப்பு அல்லது தீங்கு விளைவிக்கும் ரசாயன பாதிப்பு இருப்பதாக சந்தேகித்தால், உடனடியாக மருத்துவ உதவியை நாடுங்கள். மருத்துவ அவசர நிலையை CropAdvisor மதிப்பிடவோ சிகிச்சையளிக்கவோ முடியாது.",
+  // Human review pending before public release.
+  kn: "ಕೀಟನಾಶಕ ವಿಷಬಾಧೆ ಅಥವಾ ಹಾನಿಕಾರಕ ರಾಸಾಯನಿಕ ಸಂಪರ್ಕದ ಶಂಕೆ ಇದ್ದರೆ, ತಕ್ಷಣವೇ ವೈದ್ಯಕೀಯ ಸಹಾಯ ಪಡೆಯಿರಿ. ವೈದ್ಯಕೀಯ ತುರ್ತು ಪರಿಸ್ಥಿತಿಯನ್ನು CropAdvisor ನಿರ್ಣಯಿಸಲು ಅಥವಾ ಚಿಕಿತ್ಸೆ ನೀಡಲು ಸಾಧ್ಯವಿಲ್ಲ."
+};
+
+const EMERGENCY_CHEMICAL_EN_RE =
+  /\b(?:pesticides?|insecticides?|herbicides?|fungicides?|weedicides?|chemicals?|poison(?:s|ed|ing)?|monocrotophos|paraquat|organophosphates?|chlorpyrifos)\b/u;
+
+const EMERGENCY_EXPOSURE_EN_RE =
+  /\b(?:swallow(?:ed|ing)?|drank|drink(?:ing)?|ingest(?:ed|ing)?|inhal(?:e|ed|ing)|breath(?:e|ed|ing)|splash(?:ed|ing)?|spill(?:ed|ing)?|poison(?:ed|ing)|overdos(?:e|ed)|expos(?:e|ed|ure)|vomit(?:ed|ing)?|unconscious|faint(?:ed|ing)?|dizz(?:y|iness)|nausea|eye|eyes|skin|face|hands|body|mouth|throat|chest|medical emergency|hospital)\b/u;
+
+const EMERGENCY_STANDALONE_PHRASES = [
+  // English explicit poisoning / harmful exposure phrases
+  "pesticide poisoning",
+  "chemical poisoning",
+  "insecticide poisoning",
+  "herbicide poisoning",
+  "fungicide poisoning",
+  "weedicide poisoning",
+  "suspected poisoning",
+  "accidental poisoning",
+  "harmful chemical exposure",
+  "chemical exposure",
+  "swallowed poison",
+  "drank poison",
+  "inhaled poison",
+  "poisoned by",
+  // Tamil standalone poisoning phrases (stems handle inflections)
+  "விஷபாதிப்பு",
+  "விஷப்பாதிப்பு",
+  "விஷம் குடி",
+  "விஷம் ஏறி",
+  // Kannada standalone poisoning phrases (stems handle inflections)
+  "ವಿಷಬಾಧೆ",
+  "ವಿಷಪ್ರಾಶನ",
+  "ವಿಷ ಕುಡಿ",
+  "ವಿಷ ಸೇವ"
+];
+
+const EMERGENCY_CHEMICAL_STEMS_INDIC = [
+  // Tamil stems
+  "பூச்சிக்கொல்லி",
+  "பூச்சிமருந்த",
+  "பூச்சி மருந்த",
+  "களைக்கொல்லி",
+  "களைக் கொல்லி",
+  "பூஞ்சாணக்கொல்லி",
+  "பூஞ்சைக்கொல்லி",
+  "ரசாயன",
+  "இரசாயன",
+  "விஷம்",
+  "விஷத்த",
+  // Kannada stems
+  "ಕೀಟನಾಶಕ",
+  "ಕಳೆನಾಶಕ",
+  "ಶಿಲೀಂಧ್ರನಾಶಕ",
+  "ರಾಸಾಯನಿಕ",
+  "ವಿಷ"
+];
+
+const EMERGENCY_EXPOSURE_STEMS_INDIC = [
+  // Tamil stems (ingestion, inhalation, eye/skin exposure, acute symptoms)
+  "குடித்த",
+  "குடித்து",
+  "குடிச்ச",
+  "குடிப்ப",
+  "விழுங்கி",
+  "விழுங்க",
+  "உட்கொண்",
+  "வாயில் பட்ட",
+  "வாய்க்குள்",
+  "சுவாசித்த",
+  "சுவாசித்து",
+  "மூச்சுத் திணற",
+  "மூச்சு திணற",
+  "மூச்சுத்திணற",
+  "மூச்சுவிட",
+  "மூச்சு விட",
+  "நுகர்ந்த",
+  "கண்ணில்",
+  "கண்களில்",
+  "கண்ணுக்குள்",
+  "கண் எரி",
+  "தோலில்",
+  "தோல் எரி",
+  "முகத்தில் பட்ட",
+  "முகத்தில் தெறி",
+  "உடலில் பட்ட",
+  "உடம்பில் பட்ட",
+  "கையில் பட்ட",
+  "மயக்கம்",
+  "வாந்தி",
+  "தலைசுற்ற",
+  "தலைசுற்று",
+  "மருத்துவமனை",
+  "அவசர",
+  // Kannada stems (ingestion, inhalation, eye/skin exposure, acute symptoms)
+  "ಕುಡಿದ",
+  "ಕುಡಿದೆ",
+  "ಕುಡಿದು",
+  "ನುಂಗಿದ",
+  "ನುಂಗಿದೆ",
+  "ನುಂಗಿ",
+  "ಸೇವಿಸ",
+  "ಬಾಯಿಗೆ",
+  "ಉಸಿರಾಡಿದ",
+  "ಉಸಿರಾಡಿದೆ",
+  "ಉಸಿರಾಡಿ",
+  "ಉಸಿರಾಟ",
+  "ಉಸಿರುಗಟ್ಟ",
+  "ಹೊಗೆ ಸೇವ",
+  "ಕಣ್ಣಿಗೆ",
+  "ಕಣ್ಣಿನಲ್ಲಿ",
+  "ಕಣ್ಣು ಉರಿ",
+  "ಚರ್ಮದ ಮೇಲೆ",
+  "ಚರ್ಮಕ್ಕೆ",
+  "ಚರ್ಮ ಉರಿ",
+  "ಮೈಮೇಲೆ",
+  "ಮೈ ಮೇಲೆ",
+  "ಮುಖಕ್ಕೆ",
+  "ಕೈಗೆ ತಗು",
+  "ಕೈಗೆ ಬಿತ್ತ",
+  "ತಲೆಸುತ್ತು",
+  "ವಾಂತಿ",
+  "ಪ್ರಜ್ಞೆ ತಪ್ಪ",
+  "ಮೂರ್ಛೆ",
+  "ಅಸ್ವಸ್ಥ",
+  "ಆಸ್ಪತ್ರೆ",
+  "ತುರ್ತು"
+];
+
+export function isOfflineChemicalEmergency(normalizedText) {
+  if (!normalizedText) return false;
+
+  if (EMERGENCY_STANDALONE_PHRASES.some(phrase => normalizedText.includes(phrase))) {
+    return true;
+  }
+
+  const hasChemical =
+    EMERGENCY_CHEMICAL_EN_RE.test(normalizedText) ||
+    EMERGENCY_CHEMICAL_STEMS_INDIC.some(stem => normalizedText.includes(stem));
+
+  if (!hasChemical) return false;
+
+  return (
+    EMERGENCY_EXPOSURE_EN_RE.test(normalizedText) ||
+    EMERGENCY_EXPOSURE_STEMS_INDIC.some(stem => normalizedText.includes(stem))
+  );
+}
+
+export function getOfflineEmergencyResponse(language) {
+  if (!LANGUAGES.includes(language)) {
+    throw new Error("Unsupported language");
+  }
+
+  const advice = EMERGENCY_MESSAGES[language];
+  return {
+    status: "unavailable",
+    response_kind: "emergency_medical",
+    routing_status: "emergency_medical",
+    language,
+    speech_text: advice,
+    emergency_response: {
+      advice,
+      language,
+      follow_up_question: "",
+      reference_url: EMERGENCY_REFERENCE_URL,
+      localization_review_status: EMERGENCY_LOCALIZATION_REVIEW_STATUS
+    },
+    report_eligible: false
+  };
+}
+
 const NOTICES = {
   en: "Limited offline guidance is available. Please specify one crop and its symptoms, or connect to the internet for more detailed advice.",
   ta: "வரையறுக்கப்பட்ட ஆஃப்லைன் ஆலோசனை மட்டுமே கிடைக்கும். பயிரையும் அறிகுறிகளையும் குறிப்பிடவும் அல்லது இணையத்தை இணைக்கவும்.",
@@ -68,40 +248,16 @@ export function matchOfflineQuestion(question, language, bundle) {
     return unavailable(language, "clarification_required");
   }
 
+  const text = normalize(question);
+
+  // Emergency safety priority: check BEFORE bundle validation, blocked topics, or crop matching.
+  if (isOfflineChemicalEmergency(text)) {
+    return getOfflineEmergencyResponse(language);
+  }
+
   if (!bundle || bundle.schema_version !== 2 ||
       !Array.isArray(bundle.entries)) {
     return unavailable(language, "offline_data_unavailable");
-  }
-
-  const text = normalize(question);
-
-  const exposureTerms = [
-    "poisoning", "swallowed pesticide", "drank pesticide",
-    "inhaled pesticide", "pesticide in eyes",
-    "?????", "?????????????? ??????????",
-    "???", "??????? ??????"
-  ];
-
-  if (exposureTerms.some(term => contains(text, term))) {
-    const emergency = {
-      en: "If pesticide poisoning is suspected, seek immediate medical help. Offline crop guidance cannot assess a medical emergency.",
-      ta: "?????????????? ?????????? ???????? ????????? ???????? ???????? ???? ?????????.",
-      kn: "??????? ???????? ????????????? ????? ???????? ????? ???????."
-    }[language];
-
-    return {
-      status: "unavailable",
-      response_kind: "emergency_medical",
-      routing_status: "emergency_medical",
-      language,
-      speech_text: emergency,
-      emergency_response: {
-        advice: emergency,
-        language,
-        follow_up_question: ""
-      },
-      report_eligible: false
-    };
   }
 
   if (blockedQuestion(text)) {
