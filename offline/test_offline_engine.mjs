@@ -1,4 +1,4 @@
-﻿import test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -292,4 +292,25 @@ test("Ordinary pesticide farming questions and question-mark inputs do not trigg
     assert.equal(res.status, "unavailable");
     assert.equal(res.report_eligible, false);
   }
+});
+
+
+test("Known plural symptom variants match safely", () => {
+  for (const question of [
+    "Rice leafhopper",
+    "Rice leafhoppers",
+    "There are leafhoppers on my rice plants."
+  ]) {
+    const result = matchOfflineQuestion(question, "en", bundle);
+    assert.equal(result.status, "success");
+    assert.equal(result.entry_id, "rice_pest_001");
+    assert.equal(result.report_eligible, false);
+  }
+
+  const restricted = matchOfflineQuestion(
+    "Rice leafhoppers pesticide dosage", "en", bundle
+  );
+
+  assert.equal(restricted.status, "unavailable");
+  assert.equal(restricted.routing_status, "online_guidance_required");
 });

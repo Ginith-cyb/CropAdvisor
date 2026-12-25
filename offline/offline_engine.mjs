@@ -280,10 +280,13 @@ export function matchOfflineQuestion(question, language, bundle) {
 
   const crop = [...crops][0];
 
+  // Normalize a known spoken-language plural variant.
+  const symptomText = text.replace(/\bleafhoppers\b/g, "leafhopper");
+
   const matches = bundle.entries.filter(entry =>
     entry.crop_id === crop &&
     (entry.symptom_groups || []).flat()
-      .some(term => contains(text, term))
+      .some(term => contains(symptomText, term))
   );
 
   if (matches.length !== 1) {
