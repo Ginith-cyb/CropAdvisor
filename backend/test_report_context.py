@@ -1,4 +1,4 @@
-﻿import json
+import json
 from pathlib import Path
 from pydantic import ValidationError
 
@@ -12,7 +12,7 @@ from report_context import (
 base = Path(__file__).resolve().parent
 
 benchmark = json.loads(
-    (base / "benchmarks" / "english_report_benchmark.json")
+    (base / "test_fixtures" / "english_reports.json")
     .read_text(encoding="utf-8-sig")
 )
 

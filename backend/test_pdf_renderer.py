@@ -1,11 +1,11 @@
-﻿import json
+import json
 from pathlib import Path
 from pdf_renderer import render_pdf
 
 base = Path(__file__).resolve().parent
 
 benchmark = json.loads(
-    (base / "benchmarks" / "english_report_benchmark.json")
+    (base / "test_fixtures" / "english_reports.json")
     .read_text(encoding="utf-8-sig")
 )
 
@@ -13,6 +13,7 @@ output = base / "benchmarks" / "sample_reports"
 output.mkdir(parents=True, exist_ok=True)
 
 passed = 0
+languages = set()
 
 for entry in benchmark["results"]:
 
@@ -36,6 +37,7 @@ for entry in benchmark["results"]:
     filename.write_bytes(pdf)
 
     passed += 1
+    languages.add(language)
 
     print(f"\nLanguage: {language}")
     print("PDF generation: PASS")
@@ -43,3 +45,6 @@ for entry in benchmark["results"]:
     print("Saved:", filename.name)
 
 print(f"\nTotal PDFs generated: {passed}/3")
+
+assert passed == 3, "Expected three PDFs"
+assert languages == {"en", "ta", "kn"}
